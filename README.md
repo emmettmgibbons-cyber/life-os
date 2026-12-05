@@ -21,16 +21,14 @@ npm run dev
   An unknown type becomes a new custom type (tracked in minutes).
 - Every entry is a "commit": the build number bumps (`v1.4.N`) and a toast confirms it (plus "Streak extended" when it starts a new day).
 - **Top bar**: hours logged this week, a battery for today's minutes against the daily share of your monthly goal, live status and clock, sound and Night Shift toggles. On mobile a gear opens Settings.
-- **Dashboard**: a black take on a fintech / store-admin dashboard, all computed from your entries:
-  - **Header**: "Welcome back" with round action buttons: **Log**, one per activity type (opens the palette with `log <type>` ready), and **Command**. A dismissible notice strip shows below it when there is something to say.
-  - **My activity**: stacked cards, one per type, each with this month's total and the change vs last month. Click the stack or the dots to cycle.
-  - **Overview**: monthly time this year vs last year (two lines, Jan–Dec), filterable by type.
-  - **Monthly goal**: hours this month against your goal, drawn as a tick bar, with the daily pace needed.
-  - **Overview performance**: Total time, Sessions, Pages read, Active days for Day / Week / Month / Year, each with a change badge vs the previous period.
-  - **Quick log**: pick a type, type an amount, Log.
-  - **Total time**: thin bars, daily for 30 days or monthly for 12 months, with hover tooltips.
-  - **Advisor**: one dry suggestion based on what you have (and have not) logged this week.
-  - **Recent entries** (searchable table), **Last 7 days** bars, **Activity types** with entry counts, **Recent activities** timeline.
+- **Dashboard**: built from `docs/DESIGN_PROMPT.md` (Claude Console calm + Wix admin structure + fintech personality), all from your entries:
+  - **Header**: serif greeting, pill actions (**+ Log**, one per type, **Command**, **Open log**), and a dismissible notice strip when something matters.
+  - **Summary row**: This month, Monthly goal (ring), Streak (with best). A snap carousel on phones.
+  - **My activity** card stack (one card per type, this month vs last) and **Overview**: this year vs last year as two lines, with a hover marker and a chip per line.
+  - **Overview performance**: Total time, Sessions, Pages read, Active days for Day / Week / Month / Year, with green/red change pills and the baseline.
+  - **Monthly goal** tick meter with the daily pace, **Total time** hairline bars (30 days, 12 months or every day this year) with a floating tooltip.
+  - **Advisor**, **Quick log** (type carousel + amount), **Recent entries** table, **Movement** (last 7 days, today highlighted), **Activity types**, **Recent activities**, and pastel **Your activities** tiles.
+  - Every card has an empty state ("—" plus a hint), and the charts carry a screen-reader summary.
 - **Log page** (`#/log`):
   - **New commit**: pick a type (or **+ Custom**), an amount in its unit (minutes, pages or reps) with presets and steppers, a date and an optional note. A summary shows what today looks like with it.
   - **History**: search, filter by type, grouped by day with day totals. Hover a row to **edit** or **delete** it; deletes can be undone from the toast.
@@ -58,15 +56,17 @@ npm run dev
 | Token | Default | Night Shift | Tailwind |
 | --- | --- | --- | --- |
 | Background | `#000000` | `#000000` | `bg-bg` |
-| Surfaces | `#0d0d0f` `#161618` `#1f1f22` | darker | `bg-surface-1/2/3` |
-| Text | `#f2f2f2` | `#e2dccf` (warm) | `text-text` |
-| Secondary text | `#8a8a8f` | `#77726a` | `text-muted` |
+| Surfaces | `#0f0f10` `#161616` `#1f1f1f` | warmer, darker | `bg-surface-1/2/3` |
+| Text | `#f2f0ea` | `#ebe4d6` | `text-text` |
+| Secondary text | `#8c8a85` | `#938c80` | `text-muted` |
+| Change pills | `#4ade80` / `#f87171` | same | `text-pos` / `text-neg` |
+| Activity tiles | `#6aa7ec` `#ef9f76` `#efeee6` `#b9d3c7` | same | `bg-tile-*` |
 | Accent (progress, active only) | `#22d3ee` | `#f5a524` | `text-accent` / `bg-accent` |
 
 Tailwind's default palette is disabled (`--color-*: initial`), so nothing outside these tokens sneaks in.
 For glows, use `rgb(var(--accent-rgb) / <alpha>)`; it follows Night Shift automatically. Never hard-code the cyan.
 
-Fonts: Inter (`font-sans`) for UI, JetBrains Mono (`font-mono`) for numbers, labels and code. Both bundled via Fontsource.
+Fonts: Newsreader (`font-serif`) for the greeting only, Inter (`font-sans`) for UI and numbers (`.tnum`), JetBrains Mono (`font-mono`) for small meta and code. Both bundled via Fontsource.
 
 ### House style for new pages
 

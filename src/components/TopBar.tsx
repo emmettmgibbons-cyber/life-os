@@ -99,11 +99,11 @@ export function TopBar() {
       <button
         type="button"
         onClick={() => openPalette()}
-        className="ml-4 hidden h-6 items-center gap-2 rounded-md border border-white/[0.07] bg-white/[0.03] px-2 text-muted transition-colors hover:border-white/[0.12] hover:text-text lg:flex"
+        className="absolute left-1/2 hidden h-7 w-[min(300px,20vw)] -translate-x-1/2 items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.03] px-3 text-muted transition-colors hover:border-white/[0.12] hover:text-text xl:flex"
       >
         <Search className="size-3" />
         <span>Search or log anything</span>
-        <kbd className="ml-6 flex items-center gap-0.5 font-mono text-[10px] text-muted/80">
+        <kbd className="ml-auto flex items-center gap-0.5 font-mono text-[10px] text-muted/80">
           {isMac ? <Command className="size-2.5" /> : 'Ctrl '}K
         </kbd>
       </button>
@@ -118,7 +118,7 @@ export function TopBar() {
         </span>
         <Clock />
         <span className="-mr-1 flex items-center">
-          <BarButton label="Command palette" onClick={() => openPalette()} className="lg:hidden">
+          <BarButton label="Command palette" onClick={() => openPalette()} className="xl:hidden">
             <Search className="size-3.5" />
           </BarButton>
           <BarButton label="Settings" onClick={() => navigate('settings')} className="md:hidden">

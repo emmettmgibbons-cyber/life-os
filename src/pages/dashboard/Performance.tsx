@@ -1,9 +1,10 @@
-import { BookOpen, CalendarCheck, Clock3, Layers } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Delta, GlassCard, Segmented, Ticker } from '../../components'
+import { Delta, Segmented, Ticker } from '../../components'
+import { fmtMinutes } from '../../lib/actions'
 import { inRange, pctChange, periodRange, totalsOf, type Period } from '../../lib/engine'
 import { useStore } from '../../lib/store'
-import { fmtHours } from './shared'
+import { fmtHours } from './data'
+import { Card } from './kit'
 
 const PERIODS: { value: Period; label: string }[] = [
   { value: 'day', label: 'Day' },
@@ -12,7 +13,7 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: 'year', label: 'Year' },
 ]
 
-/** Four KPI tiles for the selected period, each with a delta against the previous one. */
+/** Wix-style KPI grid: four tiles split by hairlines, each with a delta pill and its baseline. */
 export function Performance({ className }: { className?: string }) {
   const s = useStore()
   const [p, setP] = useState<Period>('week')
@@ -20,31 +21,28 @@ export function Performance({ className }: { className?: string }) {
     const r = periodRange(p)
     return { cur: totalsOf(inRange(s.items, r.from, r.to)), prev: totalsOf(inRange(s.items, r.prevFrom, r.prevTo)), label: r.label }
   }, [s.items, p])
-
+  const n = (v: number) => Math.round(v).toLocaleString('en-US')
   const tiles = [
-    { icon: Clock3, name: 'Total time', v: cur.minutes, pv: prev.minutes, f: (v: number) => fmtHours(v) },
-    { icon: Layers, name: 'Sessions', v: cur.sessions, pv: prev.sessions, f: (v: number) => String(Math.round(v)) },
-    { icon: BookOpen, name: 'Pages read', v: cur.pages, pv: prev.pages, f: (v: number) => String(Math.round(v)) },
-    { icon: CalendarCheck, name: 'Active days', v: cur.activeDays, pv: prev.activeDays, f: (v: number) => String(Math.round(v)) },
+    { name: 'Total time', v: cur.minutes, pv: prev.minutes, f: (v: number) => fmtHours(v), pf: (v: number) => fmtMinutes(v) },
+    { name: 'Sessions', v: cur.sessions, pv: prev.sessions, f: n, pf: n },
+    { name: 'Pages read', v: cur.pages, pv: prev.pages, f: n, pf: n },
+    { name: 'Active days', v: cur.activeDays, pv: prev.activeDays, f: n, pf: n },
   ]
 
   return (
-    <GlassCard title="Overview performance" meta={<Segmented id="perf" options={PERIODS} value={p} onChange={setP} />} padding="lg" static className={className}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <Card title="Overview performance" meta={<Segmented id="perf" options={PERIODS} value={p} onChange={setP} />} className={className}>
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/[0.07]">
         {tiles.map((t) => (
-          <div key={t.name} className="group rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 transition-colors hover:border-white/[0.12] hover:bg-white/[0.035]">
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] text-muted">{t.name}</span>
-              <span className="grid size-7 place-items-center rounded-full border border-white/[0.07] text-muted transition-colors group-hover:text-accent"><t.icon className="size-3.5" /></span>
+          <div key={t.name} className="bg-surface-2 p-4 sm:p-5">
+            <p className="text-[12.5px] text-muted">{t.name}</p>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              {t.v || t.pv ? <Ticker value={t.v} format={t.f} className="text-[28px] font-semibold leading-none tracking-[-0.03em] text-text tnum sm:text-[30px]" /> : <span className="text-[28px] font-semibold leading-none text-text/40 sm:text-[30px]">—</span>}
+              {(t.v > 0 || t.pv > 0) && <Delta value={pctChange(t.v, t.pv)} />}
             </div>
-            <Ticker value={t.v} format={t.f} className="mt-3 block font-mono text-[1.55rem] font-semibold leading-none tracking-[-0.03em] text-text" />
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-              <Delta value={pctChange(t.v, t.pv)} />
-              <span>vs {label}</span>
-            </div>
+            <p className="mt-2 truncate text-[12px] text-muted">{t.v || t.pv ? `From ${t.pf(t.pv)} ${label}` : `Nothing ${label} either`}</p>
           </div>
         ))}
       </div>
-    </GlassCard>
+    </Card>
   )
 }

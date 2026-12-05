@@ -73,7 +73,7 @@ function Shell() {
       <main
         className={cn(
           'relative min-h-dvh px-4 pb-36 pt-16 transition-[padding] duration-300 sm:px-6 md:pb-16 md:pl-[108px] md:pr-6 md:pt-[68px]',
-          wide && 'lg:pl-[272px]',
+          wide && 'xl:pl-[272px]',
         )}
       >
         <div className="mx-auto max-w-[1360px]">

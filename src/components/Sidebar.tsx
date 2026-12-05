@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   Blocks,
   Briefcase,
+  ChevronDown,
+  ChevronsUpDown,
   ChevronsLeft,
   ChevronsRight,
   Command,
@@ -9,6 +11,7 @@ import {
   Moon,
   NotebookPen,
   Pencil,
+  Settings,
   Search,
   Settings2,
   SquareTerminal,
@@ -25,12 +28,12 @@ import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { Toggle } from './ui'
 
-export const NAV: { id: Route; label: string; icon: LucideIcon }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'log', label: 'Log', icon: NotebookPen },
-  { id: 'terminal', label: 'Terminal', icon: SquareTerminal },
-  { id: 'portfolio', label: 'Portfolio', icon: Briefcase },
-  { id: 'finances', label: 'Finances', icon: Wallet },
+export const NAV: { id: Route; label: string; icon: LucideIcon; group: 'Track' | 'Money' }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Track' },
+  { id: 'log', label: 'Log', icon: NotebookPen, group: 'Track' },
+  { id: 'terminal', label: 'Terminal', icon: SquareTerminal, group: 'Track' },
+  { id: 'portfolio', label: 'Portfolio', icon: Briefcase, group: 'Money' },
+  { id: 'finances', label: 'Finances', icon: Wallet, group: 'Money' },
 ]
 
 type SidebarProps = {
@@ -56,8 +59,8 @@ export function Logo({ size = 20 }: { size?: number }) {
 /** True when the desktop sidebar shows labels. */
 export function useSidebarWide() {
   const { settings } = useStore()
-  const lg = useMediaQuery('(min-width: 1024px)')
-  return lg && !settings.sidebarCollapsed
+  const xl = useMediaQuery('(min-width: 1280px)')
+  return xl && !settings.sidebarCollapsed
 }
 
 function Tip({ show, children }: { show: boolean; children: ReactNode }) {
@@ -96,24 +99,17 @@ function Row({
         className={cn(
           'relative flex h-10 w-full items-center gap-3 rounded-xl text-[13.5px] transition-colors duration-200',
           wide ? 'px-3' : 'justify-center',
-          active ? 'text-text' : 'text-muted hover:bg-white/[0.04] hover:text-text',
+          active ? 'text-white' : 'text-muted hover:bg-white/[0.04] hover:text-text',
         )}
       >
         {active && (
           <motion.span
             layoutId="rail-active"
             transition={SPRING}
-            className="absolute inset-0 rounded-xl border border-white/[0.08] bg-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+            className="absolute inset-0 rounded-xl bg-surface-3"
           />
         )}
-        {active && (
-          <motion.span
-            layoutId="rail-pip"
-            transition={SPRING}
-            className="absolute -left-3 h-5 w-[3px] rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent-rgb)/0.9)]"
-          />
-        )}
-        <Icon className={cn('relative size-[18px] shrink-0', active && 'text-accent')} strokeWidth={active ? 2.1 : 1.8} />
+        <Icon className="relative size-[18px] shrink-0" strokeWidth={active ? 2.1 : 1.8} />
         {wide && <span className="relative truncate">{label}</span>}
         {wide && right && <span className="relative ml-auto">{right}</span>}
       </motion.button>
@@ -124,7 +120,7 @@ function Row({
 
 function Section({ wide, children }: { wide: boolean; children: string }) {
   return wide ? (
-    <p className="mb-1 mt-5 px-3 text-[11px] font-medium text-muted/80">{children}</p>
+    <p className="mb-1 mt-5 px-3 text-[12px] font-medium text-muted">{children}</p>
   ) : (
     <div className="mx-auto my-4 h-px w-6 bg-white/10" />
   )
@@ -134,6 +130,8 @@ function Profile({ wide }: { wide: boolean }) {
   const { settings, entries, streak } = useStore()
   const actions = useActions()
   const [editing, setEditing] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const { navigate } = useUI()
   const [draft, setDraft] = useState(settings.name)
   const avatar = (
     <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-surface-3 text-[13px] font-semibold text-text" title={settings.name}>
@@ -174,17 +172,34 @@ function Profile({ wide }: { wide: boolean }) {
         </p>
       </div>
       {!editing && (
-        <button
-          type="button"
-          aria-label="Edit name"
-          onClick={() => {
-            setDraft(settings.name)
-            setEditing(true)
-          }}
-          className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-white/[0.06] hover:text-text"
-        >
-          <Pencil className="size-3.5" />
-        </button>
+        <span className="relative">
+          <button
+            type="button"
+            aria-label="Profile menu"
+            aria-expanded={menu}
+            onClick={() => setMenu((m) => !m)}
+            className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-white/[0.06] hover:text-text"
+          >
+            <ChevronDown className={cn('size-4 transition-transform', menu && 'rotate-180')} />
+          </button>
+          <AnimatePresence>
+            {menu && (
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 4 }}
+                className="absolute bottom-9 right-0 z-50 w-40 rounded-xl border border-white/[0.09] bg-surface-3 p-1 shadow-[0_12px_24px_-8px_rgba(0,0,0,0.8)]"
+              >
+                <button type="button" onClick={() => (setMenu(false), setDraft(settings.name), setEditing(true))} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-text/90 hover:bg-white/[0.06]">
+                  <Pencil className="size-3.5" /> Rename
+                </button>
+                <button type="button" onClick={() => (setMenu(false), navigate('settings'))} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-text/90 hover:bg-white/[0.06]">
+                  <Settings className="size-3.5" /> Settings
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </span>
       )}
     </div>
   )
@@ -195,7 +210,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
   const { settings, setSettings } = useStore()
   const actions = useActions()
   const { openPalette } = useUI()
-  const lg = useMediaQuery('(min-width: 1024px)')
+  const lg = useMediaQuery('(min-width: 1280px)')
   const wide = lg && !settings.sidebarCollapsed
 
   return (
@@ -207,18 +222,19 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
         className="fixed bottom-0 left-0 top-10 z-40 hidden p-3 md:block"
       >
-        <nav aria-label="Primary" className="glass flex h-full flex-col !rounded-[22px] p-3">
+        <nav aria-label="Primary" className="flex h-full flex-col rounded-[20px] border border-white/[0.07] bg-surface-1 p-3">
           {/* workspace */}
           <div className={cn('flex items-center gap-2', !wide && 'flex-col')}>
-            <div className={cn('flex min-w-0 flex-1 items-center gap-2.5', wide && 'rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-2')}>
+            <button type="button" onClick={() => onNavigate('settings')} aria-label="Workspace" className={cn('flex min-w-0 flex-1 items-center gap-2.5 text-left', wide && 'rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 py-2 transition-colors hover:border-white/[0.12]')}>
               <Logo size={wide ? 26 : 32} />
               {wide && (
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-semibold leading-tight">Life OS</p>
-                  <p className="truncate text-[11px] leading-tight text-muted">Personal workspace</p>
+                  <p className="truncate text-[11.5px] leading-tight text-muted">Personal</p>
                 </div>
               )}
-            </div>
+              {wide && <ChevronsUpDown className="ml-auto size-3.5 shrink-0 text-muted" />}
+            </button>
             {lg && (
               <button
                 type="button"
@@ -254,12 +270,16 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
           </button>
 
           <div className="no-scrollbar -mx-1 flex-1 overflow-y-auto px-1">
-            <Section wide={wide}>Menu</Section>
-            <ul className="flex flex-col gap-0.5">
-              {NAV.map((n) => (
-                <Row key={n.id} icon={n.icon} label={n.label} wide={wide} active={n.id === active} onClick={() => onNavigate(n.id)} />
-              ))}
-            </ul>
+            {(['Track', 'Money'] as const).map((g) => (
+              <div key={g}>
+                <Section wide={wide}>{g}</Section>
+                <ul className="flex flex-col gap-0.5">
+                  {NAV.filter((n) => n.group === g).map((n) => (
+                    <Row key={n.id} icon={n.icon} label={n.label} wide={wide} active={n.id === active} onClick={() => onNavigate(n.id)} />
+                  ))}
+                </ul>
+              </div>
+            ))}
 
             <Section wide={wide}>System</Section>
             <ul className="flex flex-col gap-0.5">
@@ -290,7 +310,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
 
       {/* ── Mobile tab bar ── */}
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
-        <ul className="glass-bar mx-auto flex max-w-md items-center justify-between rounded-[26px] border border-white/[0.08] px-2 py-2">
+        <ul className="mx-auto flex max-w-md items-center justify-between rounded-[26px] border border-white/[0.08] bg-surface-1/95 px-2 py-2 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.9)]">
           {NAV.map(({ id, label, icon: Icon }) => {
             const isActive = id === active
             return (

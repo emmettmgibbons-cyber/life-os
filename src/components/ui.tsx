@@ -16,7 +16,19 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void
 }) {
   return (
-    <div role="tablist" className="inline-flex rounded-full border border-white/[0.07] bg-white/[0.025] p-0.5">
+    <div
+      role="tablist"
+      className="inline-flex rounded-full border border-white/[0.07] bg-white/[0.025] p-0.5"
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+        e.preventDefault()
+        const i = options.findIndex((o) => o.value === value)
+        const n = options[(i + (e.key === 'ArrowRight' ? 1 : options.length - 1)) % options.length]
+        onChange(n.value)
+        const btns = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')
+        btns[options.indexOf(n)]?.focus()
+      }}
+    >
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -25,6 +37,7 @@ export function Segmented<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className="relative rounded-full px-2.5 py-1 text-[12px] font-medium sm:px-3"
           >
@@ -43,25 +56,16 @@ export function Segmented<T extends string>({
   )
 }
 
-/** Change badge. Up = accent tint, down = muted. No reds or greens. */
+/** Change pill: up = green, down = red, flat = gray, null = "new". */
 export function Delta({ value, className }: { value: number | null; className?: string }) {
-  const up = value === null || value > 0
-  if (value === 0)
-    return <span className={cn('inline-flex rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-muted', className)}>0%</span>
+  const base = 'inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11.5px] font-medium tnum'
+  if (value === 0) return <span className={cn(base, 'bg-white/[0.06] text-muted', className)}>0%</span>
+  if (value === null) return <span className={cn(base, 'bg-white/[0.06] text-text/80', className)}>new</span>
+  const up = value > 0
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium',
-        up ? 'bg-accent/[0.12] text-accent' : 'bg-white/[0.06] text-muted',
-        className,
-      )}
-    >
-      {value === null ? 'new' : (
-        <>
-          {up ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
-          {Math.abs(value)}%
-        </>
-      )}
+    <span className={cn(base, up ? 'bg-pos/[0.12] text-pos' : 'bg-neg/[0.12] text-neg', className)}>
+      {up ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
+      {Math.abs(value)}%
     </span>
   )
 }
