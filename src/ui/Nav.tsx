@@ -6,10 +6,10 @@ import { cn } from '../lib/cn'
 export type NavLink<T extends string> = { id: T; label: string }
 
 /** Top bar: wordmark, the main pages, and one quiet menu. */
-export function Nav<T extends string>({ links, active, onNavigate, menu }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; menu?: ReactNode }) {
+export function Nav<T extends string>({ links, active, onNavigate, menu, wide }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; menu?: ReactNode; /** Span the full window, for the console layout. */ wide?: boolean }) {
   return (
     <header className="glass-bar fixed inset-x-0 top-0 z-40 border-b border-line">
-      <div className="mx-auto flex h-[var(--nav-h)] max-w-[calc(var(--page-max)+2*var(--page-x))] items-center gap-6 px-[var(--page-x)]">
+      <div className={cn('mx-auto flex h-[var(--nav-h)] items-center gap-6', wide ? 'px-4' : 'max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)]')}>
         <button type="button" onClick={() => onNavigate(links[0].id)} className="flex items-center gap-2.5 text-[14px] font-medium text-text" aria-label="Life OS home">
           <span aria-hidden className="grid size-[18px] place-items-center rounded-[5px] border border-line-2">
             <span className="size-[6px] rounded-[2px] bg-accent" />

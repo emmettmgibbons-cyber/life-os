@@ -1,16 +1,6 @@
-import { execSync } from 'node:child_process'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-
-/** Read-only git facts baked in at build time for the code page. */
-function git(cmd: string, fallback: string) {
-  try {
-    return execSync(`git ${cmd}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trimEnd()
-  } catch {
-    return fallback
-  }
-}
 
 /**
  * Local development only: serve the files in /api the way Vercel does in production
@@ -48,9 +38,4 @@ function localApi(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), localApi()],
-  define: {
-    __GIT_BRANCH__: JSON.stringify(git('rev-parse --abbrev-ref HEAD', 'main').trim()),
-    __GIT_STATUS__: '{}',
-    __GIT_LOG__: '[]',
-  },
 })
