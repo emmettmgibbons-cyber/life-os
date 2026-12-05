@@ -20,8 +20,28 @@
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 
   --radius-glass: 24px;
-
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Runtime knobs (Night Shift swaps these). Accent as RGB triplet for glows: rgb(var(--accent-rgb) / 0.4) */
+:root {
+  --accent-rgb: 34 211 238;
+  --glass-alpha: 0.04;
+  --pool-opacity: 1;
+  color-scheme: dark;
+}
+
+/* Night Shift: darker, warmer, amber accent. Unlayered so it beats @theme. */
+:root[data-shift='night'] {
+  --color-accent: #f5a524;
+  --accent-rgb: 245 165 36;
+  --color-surface-1: #08080a;
+  --color-surface-2: #0f0f10;
+  --color-surface-3: #151516;
+  --color-text: #e2dccf;
+  --color-muted: #77726a;
+  --glass-alpha: 0.026;
+  --pool-opacity: 0.5;
 }
 
 @layer base {
@@ -34,8 +54,13 @@
     @apply bg-bg text-text font-sans antialiased;
     font-feature-settings: 'cv11', 'ss01';
   }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.035em;
+  }
   ::selection {
-    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    background: rgb(var(--accent-rgb) / 0.35);
     color: var(--color-text);
   }
   :focus-visible {
@@ -50,7 +75,7 @@
   .glass {
     position: relative;
     isolation: isolate;
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, var(--glass-alpha));
     -webkit-backdrop-filter: blur(24px) saturate(160%);
     backdrop-filter: blur(24px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -89,58 +114,79 @@
     right: 12%;
     height: 1px;
     pointer-events: none;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.35),
-      transparent
-    );
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
   }
 
   .glass-hover:hover {
     border-color: rgba(255, 255, 255, 0.14);
     box-shadow:
       inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
-      0 0 0 1px rgba(34, 211, 238, 0.06),
-      0 0 40px -6px rgba(34, 211, 238, 0.18),
+      0 0 0 1px rgb(var(--accent-rgb) / 0.06),
+      0 0 40px -6px rgb(var(--accent-rgb) / 0.16),
       0 24px 60px -18px rgba(0, 0, 0, 0.8);
   }
 
+  /* OS chrome bars (top menu bar, tab bar): denser fill so text stays legible */
+  .glass-bar {
+    background: rgba(10, 10, 12, 0.62);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
   .text-glow {
-    text-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
+    text-shadow: 0 0 18px rgb(var(--accent-rgb) / 0.45);
+  }
+
+  .label {
+    @apply font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted;
   }
 }
 
-/* ───────────────────────── Ambient blobs ───────────────────────── */
+/* ───────────────────────── Ambient motion ─────────────────────────
+   Everything here animates transform/opacity only, no blur filters. */
 @keyframes drift-a {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  33%  { transform: translate3d(18vw, 10vh, 0) scale(1.15); }
-  66%  { transform: translate3d(6vw, 30vh, 0) scale(0.9); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(6vw, 4vh, 0) scale(1.08); }
 }
 @keyframes drift-b {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(-22vw, -18vh, 0) scale(1.2); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(-5vw, -6vh, 0) scale(1.1); }
 }
 @keyframes drift-c {
-  0%   { transform: translate3d(0, 0, 0) scale(1.1); }
-  50%  { transform: translate3d(12vw, -12vh, 0) scale(0.85); }
-  100% { transform: translate3d(0, 0, 0) scale(1.1); }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
+  50%      { transform: translate3d(4vw, -3vh, 0) scale(0.95); }
+}
+@keyframes blink {
+  0%, 55%, 100% { opacity: 1; }
+  70%, 85%      { opacity: 0.25; }
+}
+/* 20s cycle: ~4s sweep down the screen, then rest */
+@keyframes scan {
+  0%        { transform: translate3d(0, -25vh, 0); opacity: 0; }
+  2%        { opacity: 1; }
+  21%       { transform: translate3d(0, 100vh, 0); opacity: 1; }
+  22%, 100% { transform: translate3d(0, 100vh, 0); opacity: 0; }
 }
 
-.blob {
+.pool {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(90px);
   will-change: transform;
 }
-.blob-a { animation: drift-a 38s ease-in-out infinite; }
-.blob-b { animation: drift-b 46s ease-in-out infinite; }
-.blob-c { animation: drift-c 54s ease-in-out infinite; }
+.pool-a { animation: drift-a 40s ease-in-out infinite; }
+.pool-b { animation: drift-b 52s ease-in-out infinite; }
+.pool-c { animation: drift-c 64s ease-in-out infinite; }
+.blink  { animation: blink 2.4s ease-in-out infinite; }
+.scanline {
+  animation: scan 20s linear infinite;
+  animation-delay: 4s;
+  opacity: 0;
+  will-change: transform;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .blob { animation: none; }
+  .pool, .blink, .scanline { animation: none; }
 }
 
 /* hide scrollbar chrome but keep scrolling */

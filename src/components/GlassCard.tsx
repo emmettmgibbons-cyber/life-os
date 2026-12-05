@@ -13,6 +13,13 @@ type GlassCardProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   padding?: 'none' | 'sm' | 'md' | 'lg'
   /** Disable hover lift/tilt/glow (e.g. for large containers). */
   static?: boolean
+  /** Window title shown in the title bar (mono, uppercase). Implies window chrome. */
+  title?: ReactNode
+  /** Right side of the title bar. */
+  meta?: ReactNode
+  /** Force window chrome (three dots + title bar) even without a title. */
+  chrome?: boolean
+  bodyClassName?: string
 }
 
 const PAD = { none: '', sm: 'p-4', md: 'p-5 sm:p-6', lg: 'p-6 sm:p-8' }
@@ -25,6 +32,10 @@ export function GlassCard({
   lift = 4,
   padding = 'md',
   static: isStatic = false,
+  title,
+  meta,
+  chrome,
+  bodyClassName,
   onPointerMove,
   onPointerLeave,
   ...rest
@@ -72,7 +83,7 @@ export function GlassCard({
         transformPerspective: 900,
         ...rest.style,
       }}
-      className={cn('glass group', !isStatic && 'glass-hover', PAD[padding], className)}
+      className={cn('glass group', !isStatic && 'glass-hover', className)}
     >
       {interactive && (
         <motion.div
@@ -81,7 +92,18 @@ export function GlassCard({
           style={{ background: sheen }}
         />
       )}
-      <div className="relative">{children}</div>
+      {(chrome || title !== undefined || meta !== undefined) && (
+        <div className="relative flex h-9 items-center gap-3 rounded-t-[inherit] border-b border-white/[0.05] bg-white/[0.015] px-4">
+          <span aria-hidden className="flex shrink-0 gap-1.5">
+            <i className="size-2 rounded-full bg-white/[0.13]" />
+            <i className="size-2 rounded-full bg-white/[0.13]" />
+            <i className="size-2 rounded-full bg-white/[0.13]" />
+          </span>
+          {title !== undefined && <span className="label truncate !text-muted/80">{title}</span>}
+          {meta !== undefined && <span className="label ml-auto shrink-0 truncate">{meta}</span>}
+        </div>
+      )}
+      <div className={cn('relative', PAD[padding], bodyClassName)}>{children}</div>
     </motion.div>
   )
 }

@@ -27,14 +27,11 @@ type SidebarProps = {
 
 const SPRING = { type: 'spring' as const, stiffness: 420, damping: 32 }
 
-function Logo() {
+export function Logo() {
   return (
-    <div className="relative grid size-10 place-items-center">
-      <div className="absolute inset-0 rounded-2xl bg-accent/15 blur-md" />
-      <div className="relative grid size-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04]">
-        <div className="size-4 rounded-full border-[2.5px] border-accent shadow-[0_0_10px_rgba(34,211,238,0.7)]" />
-      </div>
-    </div>
+    <span className="grid size-5 place-items-center rounded-md border border-white/10 bg-white/[0.04]">
+      <span className="size-2.5 rounded-full border-2 border-accent shadow-[0_0_8px_rgb(var(--accent-rgb)/0.7)]" />
+    </span>
   )
 }
 
@@ -43,13 +40,16 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
   return (
     <>
       {/* ── Desktop rail ── */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-24 p-3 md:block">
+      <aside className="fixed bottom-0 left-0 top-10 z-40 hidden w-24 p-3 md:block">
         <nav
           aria-label="Primary"
-          className="glass flex h-full flex-col items-center gap-2 !rounded-[28px] py-5"
+          className="glass flex h-full flex-col items-center gap-2 !rounded-[28px] py-4"
         >
-          <Logo />
-          <div className="my-3 h-px w-8 bg-white/10" />
+          <span aria-hidden className="mb-2 flex gap-1.5">
+            <i className="size-2 rounded-full bg-white/[0.13]" />
+            <i className="size-2 rounded-full bg-white/[0.13]" />
+            <i className="size-2 rounded-full bg-white/[0.13]" />
+          </span>
           <ul className="flex flex-col gap-1.5">
             {NAV.map(({ id, label, icon: Icon }) => {
               const isActive = id === active
@@ -71,14 +71,14 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
                       <motion.span
                         layoutId="rail-active"
                         transition={SPRING}
-                        className="absolute inset-0 rounded-2xl border border-accent/25 bg-accent/10 shadow-[0_0_24px_-4px_rgba(34,211,238,0.45)]"
+                        className="absolute inset-0 rounded-2xl border border-accent/25 bg-accent/10 shadow-[0_0_24px_-4px_rgb(var(--accent-rgb)/0.45)]"
                       />
                     )}
                     {isActive && (
                       <motion.span
                         layoutId="rail-pip"
                         transition={SPRING}
-                        className="absolute -left-3 h-6 w-1 rounded-full bg-accent shadow-[0_0_10px_rgba(34,211,238,0.9)]"
+                        className="absolute -left-3 h-6 w-1 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent-rgb)/0.9)]"
                       />
                     )}
                     <Icon className="relative size-5" strokeWidth={isActive ? 2.2 : 1.8} />
@@ -99,7 +99,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
       >
-        <ul className="glass mx-auto flex max-w-md !bg-[rgba(13,13,15,0.6)] items-center justify-between !rounded-[26px] px-2 py-2">
+        <ul className="glass-bar mx-auto flex max-w-md items-center justify-between rounded-[26px] border border-white/[0.08] px-2 py-2">
           {NAV.map(({ id, label, icon: Icon }) => {
             const isActive = id === active
             return (
@@ -120,7 +120,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
                     <motion.span
                       layoutId="tab-active"
                       transition={SPRING}
-                      className="absolute inset-0 rounded-2xl bg-accent/10 shadow-[0_0_20px_-6px_rgba(34,211,238,0.5)]"
+                      className="absolute inset-0 rounded-2xl bg-accent/10 shadow-[0_0_20px_-6px_rgb(var(--accent-rgb)/0.5)]"
                     />
                   )}
                   <Icon className="relative size-5" strokeWidth={isActive ? 2.2 : 1.8} />

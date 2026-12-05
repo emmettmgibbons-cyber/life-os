@@ -1,0 +1,45 @@
+import { sound } from './sound'
+import { useStore, VERSION_PREFIX } from './store'
+import { useToast } from './toast'
+
+/** User-facing actions: mutate the store and report back like a build system. */
+export function useActions() {
+  const store = useStore()
+  const toast = useToast()
+
+  return {
+    log(kind: string, minutes: number, note?: string) {
+      const k = kind.toLowerCase().replace(/\s+/g, '-')
+      const m = Math.max(1, Math.min(1440, Math.round(minutes)))
+      const { entry, streakExtended, streak, levelUp } = store.addLog(k, m, note)
+      sound.deploy()
+      toast(`✓ Deployed: ${k} +${entry.xp}xp`, `build ${VERSION_PREFIX}${entry.build} · ${entry.hash}`)
+      if (streakExtended) toast(`✓ Streak extended → ${streak}d`)
+      if (levelUp) toast(`✓ Released: level ${levelUp}`, 'major version bump')
+      return entry
+    },
+    revert(id: string) {
+      const e = store.removeLog(id)
+      if (e) toast(`↺ Reverted: ${e.kind} −${e.xp}xp`, `commit ${e.hash}`)
+    },
+    toggleNightShift() {
+      const on = !store.settings.nightShift
+      store.setSettings({ nightShift: on })
+      toast(on ? '✓ Night Shift enabled' : '✓ Night Shift disabled', on ? 'warm display · low light' : 'standard display')
+    },
+    toggleSound() {
+      const on = !store.settings.sound
+      store.setSettings({ sound: on })
+      sound.setEnabled(on)
+      if (on) sound.press()
+      toast(on ? '✓ Sound on' : '✓ Muted')
+    },
+  }
+}
+
+/** "log workout 45 leg day" | "workout 45" → parts, or null. */
+export function parseLog(input: string) {
+  const m = input.trim().match(/^(?:log\s+)?([a-z][\w-]*)\s+(\d{1,4})(?:\s*(?:m|min|mins|minutes))?(?:\s+(.+))?$/i)
+  if (!m) return null
+  return { kind: m[1].toLowerCase(), minutes: Number(m[2]), note: m[3] }
+}
