@@ -22,12 +22,12 @@ const db = {
     }),
   }),
 }
-vi.mock('./_lib/auth.js', () => ({
+vi.mock('../_lib/auth.js', () => ({
   json: (body: unknown, status = 200) => new Response(JSON.stringify(body), { status }),
   requireOwner: async () => ({ id: 'u1', email: 'o@example.com', db }),
 }))
 
-import { GET } from './prices'
+import { GET } from '../prices'
 
 const calls: string[] = []
 let fail: null | { code: number; message: string } = null

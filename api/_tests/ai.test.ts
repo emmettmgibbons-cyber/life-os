@@ -45,7 +45,7 @@ function query(table: string) {
   }
   return q
 }
-vi.mock('./_lib/auth.js', () => ({
+vi.mock('../_lib/auth.js', () => ({
   json: (body: unknown, status = 200) => new Response(JSON.stringify(body), { status }),
   requireOwner: async () => ({ id: 'u1', email: 'o@example.com', db: { from: query } }),
 }))
@@ -70,8 +70,8 @@ vi.mock('@anthropic-ai/sdk', () => {
   return { default: Anthropic }
 })
 
-import { GET, POST } from './ai'
-import { POST as UNDO } from './ai-undo'
+import { GET, POST } from '../ai'
+import { POST as UNDO } from '../ai-undo'
 
 const post = async (message: string) => {
   const res = await POST(new Request('http://x/api/ai', { method: 'POST', body: JSON.stringify({ message }) }))

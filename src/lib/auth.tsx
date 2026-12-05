@@ -33,6 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signOut() {
         await supabase.auth.signOut()
+        // drop this device's offline copies; the account keeps everything
+        for (const k of ['life-os:cache:v2', 'life-os:prices:v1']) localStorage.removeItem(k)
       },
     }),
     [session],

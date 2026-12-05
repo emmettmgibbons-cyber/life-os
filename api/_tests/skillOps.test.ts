@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from 'vitest'
-import { apply, describe, TOOLS, type State } from './skillOps'
+import { apply, describe, TOOLS, type State } from '../_lib/skillOps'
 
 const base: State = {
   nodes: [
