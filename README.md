@@ -53,7 +53,7 @@ The dev server serves the `api/` routes too. `npm test` runs the tests; `npm run
 | `ANTHROPIC_API_KEY` | server only | platform.claude.com: Settings, API Keys |
 | `OWNER_EMAIL` | server only | your sign-in email; only that account can use the server routes |
 
-The publishable key is safe in the browser because every table is locked by row level security to its owner. Never put the Supabase secret key (`sb_secret_…`) anywhere in this project.
+If you connected Supabase through Vercel, the two Supabase rows are already there under Vercel's names (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`); the app reads those too. The publishable key is safe in the browser because every table is locked by row level security to its owner. Never put the Supabase secret key (`sb_secret_…`) anywhere in this project.
 
 ## Database
 

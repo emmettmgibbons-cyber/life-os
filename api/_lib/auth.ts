@@ -11,8 +11,9 @@ export const json = (body: unknown, status = 200) =>
  * to the owner. The returned client acts as that user, so row level security applies.
  */
 export async function requireOwner(request: Request): Promise<Owner | Response> {
-  const url = process.env.VITE_SUPABASE_URL
-  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_ANON_KEY
+  const e = process.env
+  const url = e.VITE_SUPABASE_URL || e.NEXT_PUBLIC_SUPABASE_URL || e.SUPABASE_URL
+  const key = e.VITE_SUPABASE_PUBLISHABLE_KEY || e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || e.SUPABASE_PUBLISHABLE_KEY || e.VITE_SUPABASE_ANON_KEY || e.SUPABASE_ANON_KEY
   if (!url || !key) return json({ error: 'Storage is not configured on the server.' }, 500)
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
   if (!token) return json({ error: 'Sign in first.' }, 401)
