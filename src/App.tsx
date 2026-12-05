@@ -13,6 +13,7 @@ import { LogPage } from './pages/LogPage'
 import { Placeholder } from './pages/Placeholder'
 import { QuestsPage } from './pages/QuestsPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { TerminalPage } from './pages/TerminalPage'
 
 function Page({ route }: { route: Route }) {
   if (route === 'dashboard') return <Dashboard />
@@ -20,6 +21,7 @@ function Page({ route }: { route: Route }) {
   if (route === 'kit') return <DesignKit />
   if (route === 'settings') return <SettingsPage />
   if (route === 'quests') return <QuestsPage />
+  if (route === 'terminal') return <TerminalPage />
   const item = NAV.find((n) => n.id === route)!
   return <Placeholder title={item.label} icon={item.icon} />
 }

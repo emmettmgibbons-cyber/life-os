@@ -35,6 +35,8 @@ npm run dev
   - **Today's quests**: 3 per day, generated from your activity types; they tick themselves when your logs hit the target. Click an open quest to log the rest.
   - **Recent activity**: click a row for the breakdown and Revert.
 - **Sidebar**: labeled on wide screens, collapses to icons (« button); auto-collapses under 1024px.
+- **Terminal** (`#/terminal`): a cosmetic dev environment. A file tree, an editor that types real-looking TS/Rust/Go/Python on a loop (click a file or tab to switch), and a `tail -f` log that mixes system noise with your real commits, quests, streak and level. Fake CPU/MEM sparklines, a real 14-day XP sparkline, session uptime and a GitHub-style heatmap of the last year of XP. Toggles for CRT scanlines and matrix rain (both remembered).
+  - The shell is real: `stats`, `log <type> <amount> [unit] [note]`, `level`, `quests`, `clear`, `help`, plus `history`, `whoami`, `date`, `uptime`, `ls`, `cat <file>`, `pwd`, `echo`, `neofetch`. ↑/↓ history, Tab completion, Ctrl+L clears. Anything else gets a convincing fake response (`git`, `npm`, `docker`, `ping`, `sudo`…).
 - **Design kit**: ⌘K → "Open design kit" (`#/kit`) shows every component.
 
 ## Game layer
