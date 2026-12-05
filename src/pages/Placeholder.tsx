@@ -3,12 +3,12 @@ import { ArrowRight } from 'lucide-react'
 import { Button, GlassCard, PageHeader, ProgressBar } from '../components'
 import { useUI } from '../lib/ui'
 
-export function Placeholder({ id, title, icon: Icon }: { id: string; title: string; icon: LucideIcon }) {
+export function Placeholder({ title, icon: Icon }: { title: string; icon: LucideIcon }) {
   const { navigate } = useUI()
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
       <PageHeader eyebrow={title.toUpperCase()} title={`${title}.`} sub="Not shipped yet." />
-      <GlassCard title={`${id}.app`} meta="queued" padding="lg" className="max-w-xl">
+      <GlassCard title={title} meta="queued" padding="lg" className="max-w-xl">
         <div className="flex items-center gap-4">
           <div className="grid size-11 place-items-center rounded-2xl border border-white/10 bg-white/[0.03]">
             <Icon className="size-[18px] text-accent" />

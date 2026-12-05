@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { CornerDownLeft, Moon, Plus, Search, Terminal, Volume2, type LucideIcon } from 'lucide-react'
+import { CornerDownLeft, Database, Moon, Plus, Search, Terminal, Trash2, UserRound, Volume2, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseLog, useActions } from '../lib/actions'
 import { cn } from '../lib/cn'
@@ -43,8 +43,11 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
     const query = q.trim().toLowerCase()
     const out: Item[] = []
 
-    const parsed = parseLog(query)
-    if (parsed) {
+    const rename = q.trim().match(/^name\s+(.+)$/i)
+    const parsed = rename ? null : parseLog(query)
+    if (rename) {
+      out.push({ id: 'rename', group: 'Profile', label: `Set name to “${rename[1].trim()}”`, icon: UserRound, run: () => actions.rename(rename[1]) })
+    } else if (parsed) {
       out.push({
         id: 'log',
         group: 'Commit',
@@ -92,6 +95,9 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
         keywords: 'audio click volume',
         run: actions.toggleSound,
       },
+      { id: 'sample', group: 'System', label: 'Load sample data', icon: Database, keywords: 'seed demo fake', run: actions.loadSample },
+      { id: 'wipe', group: 'System', label: 'Wipe all data', icon: Trash2, keywords: 'reset clear delete', run: actions.wipe },
+      { id: 'name', group: 'System', label: 'Rename… (type “name Alex”)', icon: UserRound, keywords: 'profile user', fill: 'name ' },
     ]
     const tries: Item[] = EXAMPLES.map((e) => ({ id: e, group: 'Try', label: e, icon: Terminal, fill: e }))
 

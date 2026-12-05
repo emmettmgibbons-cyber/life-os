@@ -1,4 +1,5 @@
 import { sound } from './sound'
+import { sampleLogs } from './stats'
 import { useStore, VERSION_PREFIX } from './store'
 import { useToast } from './toast'
 
@@ -26,6 +27,23 @@ export function useActions() {
       const on = !store.settings.nightShift
       store.setSettings({ nightShift: on })
       toast(on ? '✓ Night Shift enabled' : '✓ Night Shift disabled', on ? 'warm display · low light' : 'standard display')
+    },
+    loadSample() {
+      const logs = sampleLogs()
+      store.replaceLogs(logs)
+      sound.deploy()
+      toast(`✓ Seeded: ${logs.length} commits`, `build ${VERSION_PREFIX}${logs[0]?.build ?? 2}`)
+    },
+    wipe() {
+      if (!window.confirm('Delete every log? This cannot be undone.')) return
+      store.replaceLogs([])
+      toast('✓ Wiped. Fresh repo.', `build ${VERSION_PREFIX}2`)
+    },
+    rename(name: string) {
+      const n = name.trim().slice(0, 24)
+      if (!n) return
+      store.setSettings({ name: n })
+      toast(`✓ Committed: name → ${n}`)
     },
     toggleSound() {
       const on = !store.settings.sound

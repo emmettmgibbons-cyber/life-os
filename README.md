@@ -16,6 +16,9 @@ npm run dev
   `log workout 45`, `log sales 60 closed acme`, `deep-work 90`. Format: `log <thing> <minutes> [note]`.
 - Every log is a "commit": minutes become XP, the build number bumps (`v1.3.N`), and a toast reports it.
 - **Top bar**: weekly grind hours (`up 3h 15m`), daily energy battery (today's XP / 240), live status and clock, sound and Night Shift toggles.
+- **Dashboard**: greeting and quick-ship pills, Overview performance (Day/Week/Month/Year vs the same point last period), an XP bar chart (30D/90D/1Y, hover for detail), Advisor tips, this week's top streams, recent activity, weekly hours target, quick log, commits table and a time-of-day chart.
+- **Empty?** Use the notice bar or ⌘K → "Load sample data" to fill it with ~10 weeks of fake history. ⌘K → "Wipe all data" resets everything. Rename yourself by typing `name Alex` in ⌘K or with the pencil on the sidebar profile.
+- **Sidebar**: labeled on wide screens, collapses to icons (« button); auto-collapses under 1024px.
 - **Log page**: form-based logging and the full commit history; hover a row to revert it.
 - **Design kit**: ⌘K → "Open design kit" (`#/kit`) shows every component.
 
@@ -37,7 +40,8 @@ Fonts: Inter (`font-sans`) for UI, JetBrains Mono (`font-mono`) for numbers, lab
 ### House style for new pages
 
 - Start each page with `<PageHeader eyebrow="NAME" title="Short sentence." sub="…" />`. It renders `// NAME · SESSION 0339`.
-- Every section is a window: `<GlassCard title="snake.case" meta="right side">` gives it the three dots and the title bar.
+- Every section is a panel: `<GlassCard title="Panel name" meta={<HeadLink …>See all</HeadLink>}>`. Put a `Segmented` control, a select or a "See all →" link in `meta`.
+- Changes are shown with `<Delta value={pct} />`: accent when up, muted when down. No reds or greens.
 - Labels use the `.label` class (small uppercase mono). Values in mono.
 - Copy is short and dry: "Ship it", "Committed", "Shipped today", "Back to work". Empty lists show `EmptyState` ("No commits yet. Get to work.").
 - Actions that change data should go through `useActions()` so they toast, play the deploy sound and bump the build.

@@ -48,7 +48,7 @@ export function LogPage() {
       <PageHeader eyebrow="LOG" title="Commit log." sub="Every rep, every call, every hour. Minutes in, XP out." />
 
       <section className="grid gap-3 sm:gap-4 lg:grid-cols-5">
-        <GlassCard title="new.commit" meta={`next ${VERSION_PREFIX}${s.build + 1}`} className="lg:col-span-2 lg:self-start" padding="lg" tilt={2}>
+        <GlassCard title="New commit" meta={`next ${VERSION_PREFIX}${s.build + 1}`} className="lg:col-span-2 lg:self-start" padding="lg" tilt={2}>
           <form onSubmit={submit} className="flex flex-col gap-3">
             <label className="flex flex-col gap-1.5">
               <span className="label">// WHAT</span>
@@ -83,7 +83,7 @@ export function LogPage() {
           </form>
         </GlassCard>
 
-        <GlassCard title="git log" meta={`${s.logs.length} commits · ${s.totalXp}xp`} className="lg:col-span-3" padding="sm" static>
+        <GlassCard title="History" meta={`${s.logs.length} commits · ${s.totalXp}xp`} className="lg:col-span-3" padding="sm" static>
           {groups.length === 0 ? (
             <EmptyState />
           ) : (

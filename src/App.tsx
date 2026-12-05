@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Atmosphere, Backdrop, BuildBadge, CommandPalette, CursorGlow, NAV, Sidebar, TopBar } from './components'
+import { Atmosphere, Backdrop, BuildBadge, CommandPalette, CursorGlow, NAV, Sidebar, TopBar, useSidebarWide } from './components'
+import { cn } from './lib/cn'
 import { ROUTES, useHashRoute, type Route } from './hooks/useHashRoute'
 import { useUiSounds } from './hooks/useUiSounds'
 import { StoreProvider, useStore } from './lib/store'
@@ -16,7 +17,7 @@ function Page({ route }: { route: Route }) {
   if (route === 'log') return <LogPage />
   if (route === 'kit') return <DesignKit />
   const item = NAV.find((n) => n.id === route)!
-  return <Placeholder id={item.id} title={item.label} icon={item.icon} />
+  return <Placeholder title={item.label} icon={item.icon} />
 }
 
 function Shell() {
@@ -25,6 +26,7 @@ function Shell() {
   const { settings } = useStore()
   const [palette, setPalette] = useState({ open: false, prefill: '', id: 0 })
 
+  const wide = useSidebarWide()
   useUiSounds(settings.sound)
 
   // Night Shift: swap tokens on <html>; a brief dim masks the instant colour change
@@ -64,8 +66,13 @@ function Shell() {
       <TopBar />
       <Sidebar active={route} onNavigate={navigate} />
 
-      <main className="relative min-h-dvh px-4 pb-36 pt-16 sm:px-6 md:pb-16 md:pl-32 md:pr-8 md:pt-20">
-        <div className="mx-auto max-w-6xl">
+      <main
+        className={cn(
+          'relative min-h-dvh px-4 pb-36 pt-16 transition-[padding] duration-300 sm:px-6 md:pb-16 md:pl-[108px] md:pr-6 md:pt-[68px]',
+          wide && 'lg:pl-[272px]',
+        )}
+      >
+        <div className="mx-auto max-w-[1360px]">
           <AnimatePresence mode="wait" initial={false} custom={dir}>
             <motion.div
               key={route}

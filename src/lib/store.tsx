@@ -14,12 +14,29 @@ export type LogEntry = {
   build: number
 }
 
-type Settings = { nightShift: boolean; sound: boolean }
+export type Settings = {
+  nightShift: boolean
+  sound: boolean
+  name: string
+  sidebarCollapsed: boolean
+  /** id of the dashboard notice the user closed (per day + type) */
+  dismissedNotice: string
+}
+
+const DEFAULT_SETTINGS: Settings = {
+  nightShift: false,
+  sound: true,
+  name: 'Builder',
+  sidebarCollapsed: false,
+  dismissedNotice: '',
+}
 
 export const XP_PER_LEVEL = 1000
 /** XP that fills the daily energy battery to 100%. */
 export const DAILY_TARGET_XP = 240
 export const VERSION_PREFIX = 'v1.3.'
+/** Hours that fill the weekly target bar. */
+export const WEEKLY_TARGET_HOURS = 20
 
 type AddResult = { entry: LogEntry; streakExtended: boolean; streak: number; levelUp: number | null }
 
@@ -38,6 +55,8 @@ type Store = {
   addLog: (kind: string, minutes: number, note?: string) => AddResult
   removeLog: (id: string) => LogEntry | undefined
   setSettings: (patch: Partial<Settings>) => void
+  /** Replace all logs (sample data / wipe). */
+  replaceLogs: (logs: LogEntry[]) => void
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -47,7 +66,9 @@ const hex = () => Math.random().toString(16).slice(2, 9).padEnd(7, '0')
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [logs, setLogs] = useLocalStorage<LogEntry[]>('logs', [])
   const [build, setBuild] = useLocalStorage<number>('build', 2)
-  const [settings, setSettingsRaw] = useLocalStorage<Settings>('settings', { nightShift: false, sound: true })
+  const [rawSettings, setSettingsRaw] = useLocalStorage<Partial<Settings>>('settings', DEFAULT_SETTINGS)
+  // merge so settings saved by older versions pick up new defaults
+  const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...rawSettings }), [rawSettings])
 
   // re-derive "today"/"this week" when the clock rolls past midnight
   const [today, setToday] = useState(() => dayKey(Date.now()))
@@ -133,7 +154,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [setSettingsRaw],
   )
 
-  const value: Store = { logs, build, settings, ...derived, addLog, removeLog, setSettings }
+  const replaceLogs = useCallback(
+    (next: LogEntry[]) => {
+      setLogs(next)
+      setBuild(next.length ? Math.max(...next.map((l) => l.build)) : 2)
+    },
+    [setLogs, setBuild],
+  )
+
+  const value: Store = { logs, build, settings, ...derived, addLog, removeLog, setSettings, replaceLogs }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

@@ -13,28 +13,26 @@ type GlassCardProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   padding?: 'none' | 'sm' | 'md' | 'lg'
   /** Disable hover lift/tilt/glow (e.g. for large containers). */
   static?: boolean
-  /** Window title shown in the title bar (mono, uppercase). Implies window chrome. */
+  /** Panel heading (top-left). */
   title?: ReactNode
-  /** Right side of the title bar. */
+  /** Top-right of the header: a link, select or segmented control. */
   meta?: ReactNode
-  /** Force window chrome (three dots + title bar) even without a title. */
-  chrome?: boolean
   bodyClassName?: string
 }
 
-const PAD = { none: '', sm: 'p-4', md: 'p-5 sm:p-6', lg: 'p-6 sm:p-8' }
+const PAD = { none: '', sm: 'p-4', md: 'p-5', lg: 'p-5 sm:p-6' }
+const HEAD_PAD = { none: 'px-5 pt-4', sm: 'px-4 pt-4', md: 'px-5 pt-5', lg: 'px-5 pt-5 sm:px-6' }
 const SPRING = { stiffness: 260, damping: 22, mass: 0.6 }
 
 export function GlassCard({
   children,
   className,
-  tilt = 6,
-  lift = 4,
+  tilt = 3,
+  lift = 3,
   padding = 'md',
   static: isStatic = false,
   title,
   meta,
-  chrome,
   bodyClassName,
   onPointerMove,
   onPointerLeave,
@@ -92,18 +90,13 @@ export function GlassCard({
           style={{ background: sheen }}
         />
       )}
-      {(chrome || title !== undefined || meta !== undefined) && (
-        <div className="relative flex h-9 items-center gap-3 rounded-t-[inherit] border-b border-white/[0.05] bg-white/[0.015] px-4">
-          <span aria-hidden className="flex shrink-0 gap-1.5">
-            <i className="size-2 rounded-full bg-white/[0.13]" />
-            <i className="size-2 rounded-full bg-white/[0.13]" />
-            <i className="size-2 rounded-full bg-white/[0.13]" />
-          </span>
-          {title !== undefined && <span className="label truncate !text-muted/80">{title}</span>}
-          {meta !== undefined && <span className="label ml-auto shrink-0 truncate">{meta}</span>}
+      {(title !== undefined || meta !== undefined) && (
+        <div className={cn('relative flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2', HEAD_PAD[padding])}>
+          {title !== undefined && <h3 className="min-w-0 truncate text-[14px] font-medium tracking-[-0.01em] text-text">{title}</h3>}
+          {meta !== undefined && <div className="ml-auto flex shrink-0 items-center text-xs text-muted">{meta}</div>}
         </div>
       )}
-      <div className={cn('relative', PAD[padding], bodyClassName)}>{children}</div>
+      <div className={cn('relative', PAD[padding], (title !== undefined || meta !== undefined) && '!pt-3', bodyClassName)}>{children}</div>
     </motion.div>
   )
 }

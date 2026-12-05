@@ -20,7 +20,7 @@ export function DesignKit() {
       <PageHeader eyebrow="DESIGN KIT" title="Components." sub="Everything the OS is built from. Night Shift swaps the accent live." />
 
       <section className="grid gap-3 sm:gap-4 lg:grid-cols-2">
-        <GlassCard title="button" meta="press + hold" padding="lg">
+        <GlassCard title="Buttons" meta="press + hold" padding="lg">
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary">Ship it</Button>
@@ -43,7 +43,7 @@ export function DesignKit() {
           </div>
         </GlassCard>
 
-        <GlassCard title="stat.number" meta="ticker + delta" padding="lg">
+        <GlassCard title="Numbers" meta="ticker + delta" padding="lg">
           <div className="flex items-end justify-between gap-4">
             <StatNumber label="// XP" value={n} accent size="xl" />
             <div className="flex gap-2">
@@ -54,7 +54,7 @@ export function DesignKit() {
           <ProgressBar className="mt-6" value={n % 1000} max={1000} label="progress.bar" />
         </GlassCard>
 
-        <GlassCard title="type" padding="lg">
+        <GlassCard title="Type" padding="lg">
           <p className="label">// STATUS · SESSION 0427 · BUILD v1.3.2</p>
           <p className="mt-3 text-3xl font-semibold tracking-[-0.04em]">Tight. Confident. Shipped.</p>
           <p className="mt-2 text-sm leading-relaxed text-muted">Inter for interface. Muted gray for everything secondary.</p>
@@ -65,7 +65,7 @@ export function DesignKit() {
           </pre>
         </GlassCard>
 
-        <GlassCard title="palette" meta="one accent" padding="lg">
+        <GlassCard title="Palette" meta="one accent" padding="lg">
           <div className="grid grid-cols-4 gap-3 sm:grid-cols-7">
             {SWATCHES.map((s) => (
               <div key={s.name} className="flex flex-col gap-2">
