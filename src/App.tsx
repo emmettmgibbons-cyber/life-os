@@ -8,6 +8,7 @@ import { ToastProvider } from './lib/toast'
 import { UICtx } from './lib/ui'
 import { Dashboard } from './pages/Dashboard'
 import { Login } from './pages/Login'
+import { Manage } from './pages/Manage'
 import { Menu, Nav, type NavLink } from './ui'
 
 // the code page carries its own highlighter: load it on demand
@@ -40,7 +41,7 @@ function Shell() {
       <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-24 pt-[calc(var(--nav-h)+40px)]">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={route} initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-            <Dashboard />
+            {route === 'manage' ? <Manage /> : <Dashboard />}
           </motion.div>
         </AnimatePresence>
       </main>

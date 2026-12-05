@@ -97,5 +97,6 @@ begin
       t
     );
     execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end $$;
