@@ -33,3 +33,5 @@ Fonts: Inter (`font-sans`) for UI, JetBrains Mono (`font-mono`) for numbers and 
 Hooks: `useLocalStorage(key, initial)` (namespaced `life-os:`), `useHashRoute()` (`#/quests` etc.).
 
 All motion respects `prefers-reduced-motion`.
+
+![Desktop](docs/screenshots/desktop.png)
