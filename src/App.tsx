@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo } from 'react'
 import { useHashRoute, type Route } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
 import { DataProvider } from './lib/data'
+import { PriceProvider } from './lib/prices'
 import { StoreProvider } from './lib/store'
 import { ToastProvider } from './lib/toast'
 import { UICtx } from './lib/ui'
@@ -58,7 +59,9 @@ function Gate() {
     <DataProvider>
       <StoreProvider>
         <ToastProvider>
-          <Shell />
+          <PriceProvider>
+            <Shell />
+          </PriceProvider>
         </ToastProvider>
       </StoreProvider>
     </DataProvider>

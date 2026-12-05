@@ -18,3 +18,16 @@ export function dayLabel(iso: string, opts: Intl.DateTimeFormatOptions = { month
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString('en-US', opts)
 }
+/** "2026-03-09 14:35:00" -> "2:35 PM" (exchange time, as sent). */
+export function timeLabel(stamp: string) {
+  const [h, m] = stamp.slice(11, 16).split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+/** "3 min ago", for the quiet last-updated line. */
+export function ago(iso: string, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000))
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `${Math.floor(s / 3600)} hr ago`
+  return `${Math.floor(s / 86400)} d ago`
+}
