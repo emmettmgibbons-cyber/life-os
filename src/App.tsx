@@ -11,11 +11,13 @@ import { Dashboard } from './pages/Dashboard'
 import { DesignKit } from './pages/DesignKit'
 import { LogPage } from './pages/LogPage'
 import { Placeholder } from './pages/Placeholder'
+import { SettingsPage } from './pages/SettingsPage'
 
 function Page({ route }: { route: Route }) {
   if (route === 'dashboard') return <Dashboard />
   if (route === 'log') return <LogPage />
   if (route === 'kit') return <DesignKit />
+  if (route === 'settings') return <SettingsPage />
   const item = NAV.find((n) => n.id === route)!
   return <Placeholder title={item.label} icon={item.icon} />
 }

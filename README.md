@@ -10,23 +10,47 @@ npm run dev
 
 ![Desktop](docs/screenshots/desktop.png)
 
+| Log | Settings |
+| --- | --- |
+| ![Log](docs/screenshots/log.png) | ![Settings](docs/screenshots/settings.png) |
+
 ## Using it
 
 - **⌘K / Ctrl+K** opens the command palette. Jump to any page, toggle Night Shift or sound, or log work:
-  `log workout 45`, `log sales 60 closed acme`, `deep-work 90`. Format: `log <thing> <minutes> [note]`.
-- Every log is a "commit": minutes become XP, the build number bumps (`v1.3.N`), and a toast reports it.
-- **Top bar**: weekly grind hours (`up 3h 15m`), daily energy battery (today's XP / 240), live status and clock, sound and Night Shift toggles.
-- **Dashboard** (bento grid; every card reacts to hover and click):
+  `log workout 45`, `log reading 20 pages ch 3`, `log sales 60 closed acme`. Format: `log <type> <amount> [unit] [note]`.
+  An unknown type becomes a new custom type (minutes, 1 XP/min, skill guessed from the name).
+- Every entry is a "commit": the build number bumps (`v1.3.N`) and a toast reports the XP, streak, level-ups and skill-ups.
+- **Top bar**: weekly grind hours (minute-based types), daily energy battery (today's XP / 240), live status and clock, sound and Night Shift toggles. On mobile a gear opens Settings.
+- **Log page** (`#/log`):
+  - **New commit**: pick a type (or **+ Custom**), an amount in its unit (minutes, pages or reps) with presets and steppers, a date (today, yesterday or any past day) and an optional note. A live preview shows the exact XP: amount × rate × streak multiplier → skill, plus any level-up it would trigger.
+  - **History**: search, filter by type, grouped by day with day totals. Hover a row to **edit** (type, amount, date, note) or **delete** it; deletes can be undone from the toast.
+- **Settings** (`#/settings`):
+  - **XP rules**: rate and skill for every type, unit for custom types, add custom types, delete unused custom ones, reset built-ins to defaults.
+  - **Streak multiplier** on/off, the **level curve** table, profile name, and **export / import / wipe** of your data (JSON).
+- **Dashboard** (bento grid; every card reacts to hover and click), all computed from your entries:
   - **Player**: level, rank title (Initiate → Operator → Specialist → Architect → Legend at levels 1/5/10/20/35), total XP, animated ring to the next level. Hover the ring for %, click the card for the rank ladder.
-  - **Streak**: flame counter and the live XP multiplier (x1.1 at 3d, x1.25 at 7d, x1.5 at 14d, x2 at 30d). It applies to every timed log. Click for the tiers.
-  - **Skills**: Strength, Mind, Code, Persuasion, each levelling every 500 XP. Logs map to a skill by name (workout → Strength, reading → Mind, deep-work → Code, sales → Persuasion). Click a skill to filter the chart and feed.
+  - **Streak**: flame counter and the XP multiplier (x1.1 at 3d, x1.25 at 7d, x1.5 at 14d, x2 at 30d). Click for the tiers.
+  - **Skills**: Strength, Mind, Code, Persuasion, each with its own level on the same curve. Click a skill to filter the chart and feed.
   - **Weekly XP** (Recharts): this week vs last week per day; hover for detail, click a day to filter the feed.
-  - **Today's quests**: 3 per day, each from a different skill, with flat bonus XP and a burst when ticked. Untick to take it back. Shows the last 7 days of clears.
-  - **Recent activity**: click a row for details and Revert.
-- **Sample data**: the first run seeds ~10 weeks of history. ⌘K → "Wipe all data" clears it; ⌘K → "Load sample data" brings it back. Rename yourself by typing `name Alex` in ⌘K or with the pencil on the sidebar profile.
+  - **Today's quests**: 3 per day with flat bonus XP and a burst when ticked. Untick to take it back.
+  - **Recent activity**: click a row for the breakdown and Revert.
 - **Sidebar**: labeled on wide screens, collapses to icons (« button); auto-collapses under 1024px.
-- **Log page**: form-based logging and the full commit history; hover a row to revert it.
 - **Design kit**: ⌘K → "Open design kit" (`#/kit`) shows every component.
+
+## XP engine (`src/lib/engine.ts`)
+
+| Type | Unit | XP | Skill |
+| --- | --- | --- | --- |
+| Workout | minutes | 1 / min | Strength |
+| Reading | pages | 2 / page | Mind |
+| Coding | minutes | 1 / min | Code |
+| Sales | minutes | 1 / min | Persuasion |
+
+- Stored: `life-os:entries` (`{type, amount, note, date, ...}`), `life-os:rules` (types + streak toggle), `life-os:build`, `life-os:settings`.
+- **XP is never stored.** `derive(entries, rules)` recomputes everything (items with XP, totals, streak, levels, skills), so editing a rule or an entry updates your whole history consistently.
+- XP per entry = `round(amount × rate × multiplier)`, where the multiplier is the streak tier for the streak length ending on that entry's date.
+- **Level curve**: XP to go from level L to L+1 = `100 × L^1.5` (100, 283, 520, 800, 1,118 …). Level 5 needs 1,703 XP total, level 10 needs 11,106. Skills use the same curve.
+- Data from the old version is migrated once: generated sample data is dropped, anything you logged yourself is converted to entries.
 
 ## Design system
 

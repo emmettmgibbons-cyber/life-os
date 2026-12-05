@@ -8,13 +8,14 @@ import { useStore } from '../../lib/store'
 
 /** Flame counter + current multiplier. Click to see the multiplier tiers. */
 export function StreakCard({ className }: { className?: string }) {
-  const { streak, todayLogs } = useStore()
+  const { streak, todayItems, rules } = useStore()
+  const on = rules.streakMultiplier
   const [tiers, setTiers] = useState(false)
   const m = multiplierFor(streak)
   const prevDays = MULTIPLIERS[m.index].days
   const toNext = m.next ? m.next.days - streak : 0
   const pct = m.next ? (streak - prevDays) / (m.next.days - prevDays) : 1
-  const live = todayLogs.length > 0
+  const live = todayItems.length > 0
 
   return (
     <GlassCard
@@ -39,13 +40,17 @@ export function StreakCard({ className }: { className?: string }) {
                   <Ticker value={streak} className="font-mono text-4xl font-semibold leading-none" />
                   <span className="text-sm text-muted">day{streak === 1 ? '' : 's'}</span>
                 </div>
-                <span className="mt-2 inline-flex rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 font-mono text-[11px] font-medium text-accent">{fmtX(m.x)} XP</span>
+                {on ? (
+                  <span className="mt-2 inline-flex rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 font-mono text-[11px] font-medium text-accent">{fmtX(m.x)} XP</span>
+                ) : (
+                  <span className="mt-2 inline-flex rounded-full border border-white/10 px-2 py-0.5 font-mono text-[11px] text-muted">multiplier off</span>
+                )}
               </div>
             </div>
             <div className="mt-4">
               <div className="flex justify-between text-[12px] text-muted">
                 <span>{live ? 'Lit today' : 'Not lit today'}</span>
-                <span>{m.next ? <>
+                <span>{!on ? 'Flat XP' : m.next ? <>
                   <span className="font-mono text-text/85">{toNext}d</span> to {fmtX(m.next.x)}
                 </> : 'Max multiplier'}</span>
               </div>

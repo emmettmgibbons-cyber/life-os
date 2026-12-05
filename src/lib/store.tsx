@@ -1,28 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { multiplierFor, type Skill } from './progress'
-import { sampleLogs } from './stats'
-import { computeStreak, dayKey, startOfWeek } from './time'
+import {
+  DEFAULT_RULES,
+  DEFAULT_TYPES,
+  derive,
+  fallbackType,
+  migrateLegacy,
+  slug,
+  type ActivityType,
+  type Derived,
+  type Entry,
+  type Item,
+  type QuestRef,
+  type Rules,
+} from './engine'
+import { rankFor } from './progress'
+import { dayKey, tsFor } from './time'
 
-export type LogEntry = {
-  id: string
-  /** short git-style hash for display */
-  hash: string
-  kind: string
-  minutes: number
-  xp: number
-  note?: string
-  ts: number
-  build: number
-  /** skill this trains; inferred from `kind` when absent */
-  skill?: Skill
-  /** streak multiplier applied when it was logged */
-  multiplier?: number
-  /** daily quest id, for quest bonuses */
-  quest?: string
-}
-
-export type AddOptions = { note?: string; xp?: number; skill?: Skill; quest?: string }
+export type { ActivityType, Entry, Item, Rules } from './engine'
 
 export type Settings = {
   nightShift: boolean
@@ -41,56 +36,71 @@ const DEFAULT_SETTINGS: Settings = {
   dismissedNotice: '',
 }
 
-export const XP_PER_LEVEL = 1000
 /** XP that fills the daily energy battery to 100%. */
 export const DAILY_TARGET_XP = 240
 export const VERSION_PREFIX = 'v1.3.'
-/** Hours that fill the weekly target bar. */
-export const WEEKLY_TARGET_HOURS = 20
 
-type AddResult = { entry: LogEntry; streakExtended: boolean; streak: number; levelUp: number | null }
+export type NewEntry = { type: string; amount: number; note?: string; date?: string; quest?: QuestRef }
+export type EntryPatch = Partial<Pick<Entry, 'type' | 'amount' | 'note' | 'date'>>
 
-type Store = {
-  logs: LogEntry[]
+export type AddResult = {
+  item: Item
+  streakExtended: boolean
+  streak: number
+  levelUp: number | null
+  rankUp: string | null
+  skillUps: { id: string; level: number }[]
+}
+
+export type ExportBlob = { app: 'life-os'; version: 2; exportedAt: string; entries: Entry[]; rules: Rules; build: number; settings: Settings }
+
+type Store = Derived & {
+  entries: Entry[]
+  rules: Rules
   build: number
   settings: Settings
-  totalXp: number
-  todayXp: number
-  todayLogs: LogEntry[]
-  weekMinutes: number
-  /** XP per day Mon..Sun for the current week */
-  weekByDay: number[]
-  streak: number
-  level: number
-  addLog: (kind: string, minutes: number, opts?: AddOptions) => AddResult
-  removeLog: (id: string) => LogEntry | undefined
+  typeById: (id: string) => ActivityType
+  addEntry: (e: NewEntry) => AddResult
+  updateEntry: (id: string, patch: EntryPatch) => Item | undefined
+  deleteEntry: (id: string) => Entry | undefined
+  restoreEntry: (e: Entry) => void
+  upsertType: (t: ActivityType) => void
+  removeType: (id: string) => boolean
+  createType: (label: string, partial?: Partial<ActivityType>) => ActivityType
+  setRules: (patch: Partial<Rules>) => void
+  resetRules: () => void
   setSettings: (patch: Partial<Settings>) => void
-  /** Replace all logs (sample data / wipe). */
-  replaceLogs: (logs: LogEntry[]) => void
+  exportData: () => ExportBlob
+  importData: (blob: ExportBlob) => void
+  wipe: () => void
 }
 
 const Ctx = createContext<Store | null>(null)
-
 const hex = () => Math.random().toString(16).slice(2, 9).padEnd(7, '0')
 
+let migrated = false
+
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [logs, setLogs] = useLocalStorage<LogEntry[]>('logs', [])
+  // must run before the hooks below read localStorage
+  if (!migrated) {
+    migrated = true
+    migrateLegacy()
+  }
+
+  const [entries, setEntries] = useLocalStorage<Entry[]>('entries', [])
+  const [rawRules, setRawRules] = useLocalStorage<Partial<Rules>>('rules', DEFAULT_RULES)
   const [build, setBuild] = useLocalStorage<number>('build', 2)
   const [rawSettings, setSettingsRaw] = useLocalStorage<Partial<Settings>>('settings', DEFAULT_SETTINGS)
-  // merge so settings saved by older versions pick up new defaults
   const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...rawSettings }), [rawSettings])
 
-  // first run: start with sample data so every panel has something to show
-  useEffect(() => {
-    if (localStorage.getItem('life-os:seeded')) return
-    localStorage.setItem('life-os:seeded', '1')
-    if (logs.length === 0) {
-      const sample = sampleLogs()
-      setLogs(sample)
-      setBuild(sample[0]?.build ?? 2)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // effective rules: stored rules, built-ins guaranteed, and any type referenced by an entry but missing from the rules
+  const rules = useMemo<Rules>(() => {
+    const base = { ...DEFAULT_RULES, ...rawRules }
+    const types = [...(base.types ?? DEFAULT_TYPES)]
+    for (const d of DEFAULT_TYPES) if (!types.some((t) => t.id === d.id)) types.push(d)
+    for (const e of entries) if (!e.quest && !types.some((t) => t.id === e.type)) types.push(fallbackType(e.type))
+    return { ...base, types }
+  }, [rawRules, entries])
 
   // re-derive "today"/"this week" when the clock rolls past midnight
   const [today, setToday] = useState(() => dayKey(Date.now()))
@@ -99,97 +109,146 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id)
   }, [])
 
-  const derived = useMemo(() => {
-    const now = new Date()
-    const weekStart = startOfWeek(now).getTime()
-    const days = new Set<string>()
-    const weekByDay = [0, 0, 0, 0, 0, 0, 0]
-    let totalXp = 0
-    let todayXp = 0
-    let weekMinutes = 0
-    const todayLogs: LogEntry[] = []
-    for (const l of logs) {
-      const k = dayKey(l.ts)
-      days.add(k)
-      totalXp += l.xp
-      if (k === today) {
-        todayXp += l.xp
-        todayLogs.push(l)
-      }
-      if (l.ts >= weekStart) {
-        weekMinutes += l.minutes
-        weekByDay[(new Date(l.ts).getDay() + 6) % 7] += l.xp
-      }
-    }
-    return {
-      days,
-      totalXp,
-      todayXp,
-      todayLogs,
-      weekMinutes,
-      weekByDay,
-      streak: computeStreak(days, now),
-      level: Math.floor(totalXp / XP_PER_LEVEL) + 1,
-    }
-  }, [logs, today])
+  const derived = useMemo(() => derive(entries, rules), [entries, rules, today]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const addLog = useCallback(
-    (kind: string, minutes: number, opts: AddOptions = {}): AddResult => {
-      const ts = Date.now()
-      const hadToday = derived.days.has(dayKey(ts))
-      const nextDays = new Set(derived.days).add(dayKey(ts))
-      // streak multiplier (from the streak this log produces) applies to time-based XP; quest bonuses are flat
-      const mult = opts.xp === undefined ? multiplierFor(computeStreak(nextDays)).x : 1
-      const entry: LogEntry = {
-        id: `${ts.toString(36)}-${hex()}`,
+  const typeById = useCallback((id: string) => rules.types.find((t) => t.id === id) ?? fallbackType(id), [rules])
+
+  const addEntry = useCallback(
+    (input: NewEntry): AddResult => {
+      const date = input.date ?? dayKey(Date.now())
+      const entry: Entry = {
+        id: `${Date.now().toString(36)}-${hex()}`,
         hash: hex(),
-        kind,
-        minutes,
-        xp: opts.xp ?? Math.round(minutes * mult),
-        note: opts.note?.trim() || undefined,
-        ts,
+        type: input.quest ? 'quest' : input.type,
+        amount: input.quest ? 0 : input.amount,
+        note: input.note?.trim() || undefined,
+        date,
+        ts: tsFor(date),
         build: build + 1,
-        skill: opts.skill,
-        multiplier: mult,
-        quest: opts.quest,
+        quest: input.quest,
       }
-      setLogs((l) => [entry, ...l])
+      const next = [entry, ...entries]
+      const after = derive(next, rules)
+      setEntries(next)
       setBuild((b) => b + 1)
 
-      const nextLevel = Math.floor((derived.totalXp + entry.xp) / XP_PER_LEVEL) + 1
+      const levelUp = after.player.level > derived.player.level ? after.player.level : null
+      const rankBefore = rankFor(derived.player.level).title
+      const rankAfter = rankFor(after.player.level).title
       return {
-        entry,
-        streakExtended: !hadToday,
-        streak: computeStreak(nextDays),
-        levelUp: nextLevel > derived.level ? nextLevel : null,
+        item: after.items.find((i) => i.id === entry.id)!,
+        streakExtended: after.streak > derived.streak,
+        streak: after.streak,
+        levelUp,
+        rankUp: rankAfter !== rankBefore ? rankAfter : null,
+        skillUps: after.skills.filter((s, i) => s.level > derived.skills[i].level).map((s) => ({ id: s.id, level: s.level })),
       }
     },
-    [build, derived, setBuild, setLogs],
+    [build, entries, rules, derived, setEntries, setBuild],
   )
 
-  const removeLog = useCallback(
+  const updateEntry = useCallback(
+    (id: string, patch: EntryPatch) => {
+      const next = entries.map((e) => {
+        if (e.id !== id) return e
+        const merged = { ...e, ...patch, note: patch.note !== undefined ? patch.note.trim() || undefined : e.note }
+        if (patch.date && patch.date !== e.date) merged.ts = tsFor(patch.date, e.ts)
+        return merged
+      })
+      setEntries(next)
+      return derive(next, rules).items.find((i) => i.id === id)
+    },
+    [entries, rules, setEntries],
+  )
+
+  const deleteEntry = useCallback(
     (id: string) => {
-      const found = logs.find((l) => l.id === id)
-      setLogs((l) => l.filter((x) => x.id !== id))
+      const found = entries.find((e) => e.id === id)
+      setEntries((es) => es.filter((e) => e.id !== id))
       return found
     },
-    [logs, setLogs],
+    [entries, setEntries],
   )
 
-  const setSettings = useCallback(
-    (patch: Partial<Settings>) => setSettingsRaw((s) => ({ ...s, ...patch })),
-    [setSettingsRaw],
+  const restoreEntry = useCallback((e: Entry) => setEntries((es) => (es.some((x) => x.id === e.id) ? es : [e, ...es])), [setEntries])
+
+  const writeTypes = useCallback((types: ActivityType[]) => setRawRules((r) => ({ ...DEFAULT_RULES, ...r, types })), [setRawRules])
+
+  const upsertType = useCallback(
+    (t: ActivityType) => writeTypes(rules.types.some((x) => x.id === t.id) ? rules.types.map((x) => (x.id === t.id ? t : x)) : [...rules.types, t]),
+    [rules, writeTypes],
   )
 
-  const replaceLogs = useCallback(
-    (next: LogEntry[]) => {
-      setLogs(next)
-      setBuild(next.length ? Math.max(...next.map((l) => l.build)) : 2)
+  const removeType = useCallback(
+    (id: string) => {
+      const t = rules.types.find((x) => x.id === id)
+      if (!t || t.builtin || entries.some((e) => e.type === id)) return false
+      writeTypes(rules.types.filter((x) => x.id !== id))
+      return true
     },
-    [setLogs, setBuild],
+    [rules, entries, writeTypes],
   )
 
-  const value: Store = { logs, build, settings, ...derived, addLog, removeLog, setSettings, replaceLogs }
+  const createType = useCallback(
+    (label: string, partial: Partial<ActivityType> = {}) => {
+      let id = slug(label) || 'activity'
+      for (let n = 2; rules.types.some((t) => t.id === id); n++) id = `${slug(label)}-${n}`
+      const t: ActivityType = { ...fallbackType(id), label: label.trim(), ...partial, id, builtin: false }
+      writeTypes([...rules.types, t])
+      return t
+    },
+    [rules, writeTypes],
+  )
+
+  const setRules = useCallback((patch: Partial<Rules>) => setRawRules((r) => ({ ...DEFAULT_RULES, ...r, ...patch })), [setRawRules])
+  const resetRules = useCallback(
+    () => writeTypes([...DEFAULT_TYPES, ...rules.types.filter((t) => !t.builtin)]),
+    [rules, writeTypes],
+  )
+
+  const setSettings = useCallback((patch: Partial<Settings>) => setSettingsRaw((s) => ({ ...s, ...patch })), [setSettingsRaw])
+
+  const exportData = useCallback(
+    (): ExportBlob => ({ app: 'life-os', version: 2, exportedAt: new Date().toISOString(), entries, rules, build, settings }),
+    [entries, rules, build, settings],
+  )
+
+  const importData = useCallback(
+    (blob: ExportBlob) => {
+      setEntries(blob.entries)
+      setRawRules(blob.rules)
+      setBuild(blob.build)
+      if (blob.settings) setSettingsRaw(blob.settings)
+    },
+    [setEntries, setRawRules, setBuild, setSettingsRaw],
+  )
+
+  const wipe = useCallback(() => {
+    setEntries([])
+    setBuild(2)
+  }, [setEntries, setBuild])
+
+  const value: Store = {
+    ...derived,
+    entries,
+    rules,
+    build,
+    settings,
+    typeById,
+    addEntry,
+    updateEntry,
+    deleteEntry,
+    restoreEntry,
+    upsertType,
+    removeType,
+    createType,
+    setRules,
+    resetRules,
+    setSettings,
+    exportData,
+    importData,
+    wipe,
+  }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

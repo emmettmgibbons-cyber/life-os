@@ -1,15 +1,13 @@
 import { motion } from 'framer-motion'
-import { useMemo } from 'react'
 import { GlassCard } from '../../components'
 import { cn } from '../../lib/cn'
-import { SKILL_LABEL, SKILL_XP_PER_LEVEL, skillStats, type Skill } from '../../lib/progress'
+import { SKILL_LABEL, type Skill } from '../../lib/progress'
 import { useStore } from '../../lib/store'
 import { SKILL_ICON } from './skillIcons'
 
 /** Four skills, each with its own level. Click one to filter the chart and the feed. */
 export function Skills({ selected, onSelect, className }: { selected: Skill | null; onSelect: (s: Skill | null) => void; className?: string }) {
-  const { logs } = useStore()
-  const stats = useMemo(() => skillStats(logs), [logs])
+  const { skills: stats } = useStore()
 
   return (
     <GlassCard
@@ -42,7 +40,7 @@ export function Skills({ selected, onSelect, className }: { selected: Skill | nu
                   <span className="text-[13.5px] text-text">{SKILL_LABEL[s.id]}</span>
                   <span className="ml-auto font-mono text-[11px] text-muted">
                     <span className="hidden group-hover/skill:inline">
-                      {s.into}/{SKILL_XP_PER_LEVEL} ·{' '}
+                      {s.into}/{s.need} ·{' '}
                     </span>
                     <span className={cn('font-semibold', on ? 'text-accent' : 'text-text')}>Lv {s.level}</span>
                   </span>
@@ -51,7 +49,7 @@ export function Skills({ selected, onSelect, className }: { selected: Skill | nu
                   <motion.div
                     className="h-full rounded-full bg-accent shadow-[0_0_8px_rgb(var(--accent-rgb)/0.5)]"
                     initial={{ width: 0 }}
-                    animate={{ width: `${(s.into / SKILL_XP_PER_LEVEL) * 100}%` }}
+                    animate={{ width: `${(s.into / s.need) * 100}%` }}
                     transition={{ type: 'spring', stiffness: 80, damping: 18 }}
                   />
                 </div>

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUpRight, Command, Database, Flame, Moon, Plus, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Command, Flame, NotebookPen, Moon, Plus, X, type LucideIcon } from 'lucide-react'
 import { Button } from '../components'
 import { useActions } from '../lib/actions'
 import { useStore } from '../lib/store'
@@ -20,13 +20,13 @@ type Notice = { id: string; icon: LucideIcon; text: string; cta: string; go: () 
 function NoticeBar() {
   const s = useStore()
   const actions = useActions()
-  const { openPalette } = useUI()
+  const { navigate } = useUI()
   const today = dayKey(Date.now())
   const hour = new Date().getHours()
 
   let n: Notice | null = null
-  if (!s.logs.length) n = { id: 'empty', icon: Database, text: 'No commits yet. Get to work, or load sample data to see the dashboard filled in.', cta: 'Load sample data', go: actions.loadSample }
-  else if (!s.todayLogs.length && s.streak > 0) n = { id: 'risk', icon: Flame, text: `Streak at risk: ${s.streak}d. Nothing shipped today.`, cta: 'Ship it', go: () => openPalette('log ') }
+  if (!s.entries.length) n = { id: 'empty', icon: NotebookPen, text: 'No commits yet. Get to work. Log your first session and every card here fills in.', cta: 'Open the log', go: () => navigate('log') }
+  else if (!s.todayItems.length && s.streak > 0) n = { id: 'risk', icon: Flame, text: `Streak at risk: ${s.streak}d. Nothing shipped today.`, cta: 'Ship it', go: () => navigate('log') }
   else if ((hour >= 22 || hour < 5) && !s.settings.nightShift) n = { id: 'night', icon: Moon, text: 'It’s late. Night Shift warms the screen and drops the glare.', cta: 'Enable', go: actions.toggleNightShift }
 
   const dismissed = n && s.settings.dismissedNotice === `${today}:${n.id}`
@@ -64,7 +64,7 @@ function NoticeBar() {
 
 export function Dashboard() {
   const s = useStore()
-  const { openPalette } = useUI()
+  const { openPalette, navigate } = useUI()
   // cross-card filters: a skill (from Skills) and a day (from the chart) narrow the activity feed
   const [skill, setSkill] = useState<Skill | null>(null)
   const [day, setDay] = useState<string | null>(null)
@@ -82,7 +82,7 @@ export function Dashboard() {
           <Button variant="ghost" icon={<Command />} onClick={() => openPalette()}>
             Command
           </Button>
-          <Button variant="primary" icon={<Plus />} onClick={() => openPalette('log ')}>
+          <Button variant="primary" icon={<Plus />} onClick={() => navigate('log')}>
             Ship it
           </Button>
         </div>

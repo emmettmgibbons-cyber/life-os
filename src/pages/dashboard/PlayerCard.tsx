@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { GlassCard, Ticker } from '../../components'
 import { cn } from '../../lib/cn'
 import { RANKS, rankFor } from '../../lib/progress'
-import { useStore, XP_PER_LEVEL } from '../../lib/store'
+import { useStore } from '../../lib/store'
 
 const SIZE = 208
 const STROKE = 10
@@ -76,11 +76,11 @@ function XpRing({ level, pct, title }: { level: number; pct: number; title: stri
 }
 
 export function PlayerCard({ className }: { className?: string }) {
-  const { level, totalXp, settings } = useStore()
+  const { player, totalXp, settings } = useStore()
+  const { level, into, need } = player
   const [ranks, setRanks] = useState(false)
   const rank = rankFor(level)
-  const into = totalXp % XP_PER_LEVEL
-  const pct = into / XP_PER_LEVEL
+  const pct = into / need
 
   return (
     <GlassCard
@@ -112,7 +112,7 @@ export function PlayerCard({ className }: { className?: string }) {
               </div>
               <div className="text-right">
                 <p className="label !text-[9.5px]">to lvl {level + 1}</p>
-                <Ticker value={XP_PER_LEVEL - into} format={(v) => `${Math.round(v).toLocaleString('en-US')} xp`} className="mt-1 block font-mono text-xl font-semibold" />
+                <Ticker value={need - into} format={(v) => `${Math.round(v).toLocaleString('en-US')} xp`} className="mt-1 block font-mono text-xl font-semibold" />
               </div>
             </div>
             {rank.next && (

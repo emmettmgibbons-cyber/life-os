@@ -2,11 +2,11 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, ChevronDown, RotateCcw, Target, X } from 'lucide-react'
 import { useState } from 'react'
 import { GlassCard, HeadLink } from '../../components'
-import { useActions } from '../../lib/actions'
+import { fmtAmount, useActions } from '../../lib/actions'
 import { cn } from '../../lib/cn'
-import { fmtX, SKILL_LABEL, skillOf, type Skill } from '../../lib/progress'
+import { fmtX, SKILL_LABEL, type Skill } from '../../lib/progress'
 import { useStore, VERSION_PREFIX } from '../../lib/store'
-import { dayKey, formatClock, timeAgo } from '../../lib/time'
+import { formatClock, timeAgo } from '../../lib/time'
 import { useUI } from '../../lib/ui'
 import { EMPTY_COPY } from '../shared'
 import { SKILL_ICON } from './skillIcons'
@@ -34,12 +34,12 @@ export function Activity({
   onClearDay: () => void
   className?: string
 }) {
-  const { logs } = useStore()
+  const { items } = useStore()
   const actions = useActions()
   const { navigate } = useUI()
   const [open, setOpen] = useState<string | null>(null)
 
-  const rows = logs.filter((l) => (!skill || skillOf(l) === skill) && (!day || dayKey(l.ts) === day)).slice(0, 7)
+  const rows = items.filter((l) => (!skill || l.skill === skill) && (!day || l.date === day)).slice(0, 7)
   const dayLabel = day ? new Date(`${day}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : ''
 
   return (
@@ -62,7 +62,7 @@ export function Activity({
         <ul className="flex flex-col">
           <AnimatePresence initial={false}>
             {rows.map((l) => {
-              const s = skillOf(l)
+              const s = l.skill
               const Icon = l.quest ? Target : SKILL_ICON[s]
               const isOpen = open === l.id
               return (
@@ -78,8 +78,8 @@ export function Activity({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px] text-text">
-                        {l.quest ? <>Quest complete <span className="text-muted">· {l.note}</span></> : <>
-                          {l.kind}
+                        {l.quest ? <>Quest complete <span className="text-muted">· {l.quest.title}</span></> : <>
+                          {l.label} <span className="font-mono text-[12px] text-text/60">{fmtAmount(l.amount, l.unit)}</span>
                           {l.note && <span className="text-muted"> · {l.note}</span>}
                         </>}
                       </span>
@@ -94,12 +94,12 @@ export function Activity({
                     {isOpen && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                         <div className="mx-2 mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 font-mono text-[11.5px] text-muted">
-                          <span>{l.minutes ? `${l.minutes}m` : 'bonus'}</span>
-                          <span>{fmtX(l.multiplier ?? 1)}</span>
+                          <span>{l.quest ? 'bonus' : `${fmtAmount(l.amount, l.unit)} × ${l.rate}`}</span>
+                          <span>{fmtX(l.mult)}</span>
                           <span>{formatClock(new Date(l.ts), false)}</span>
                           <span>{VERSION_PREFIX}{l.build}</span>
                           <span>{l.hash}</span>
-                          <button type="button" onClick={() => (l.quest ? actions.reopenQuest(l.id) : actions.revert(l.id))} className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-text/80 transition-colors hover:bg-white/[0.06] hover:text-text">
+                          <button type="button" onClick={() => (l.quest ? actions.reopenQuest(l.id) : actions.remove(l))} className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-text/80 transition-colors hover:bg-white/[0.06] hover:text-text">
                             <RotateCcw className="size-3" /> Revert
                           </button>
                         </div>

@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { CornerDownLeft, Database, Moon, Plus, Search, Terminal, Trash2, UserRound, Volume2, type LucideIcon } from 'lucide-react'
+import { CornerDownLeft, Moon, Settings2, Plus, Search, Terminal, Trash2, UserRound, Volume2, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { parseLog, useActions } from '../lib/actions'
+import { fmtAmount, matchType, parseLog, useActions } from '../lib/actions'
+import { SKILL_LABEL } from '../lib/progress'
 import { cn } from '../lib/cn'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
@@ -21,7 +22,7 @@ type Item = {
   disabled?: boolean
 }
 
-const EXAMPLES = ['log workout 45', 'log deep-work 90', 'log sales 60', 'log reading 30']
+const EXAMPLES = ['log workout 45', 'log reading 20 pages', 'log coding 90', 'log sales 60']
 
 type Props = { open: boolean; prefill: string; onClose: () => void; openId: number }
 
@@ -36,7 +37,7 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const actions = useActions()
-  const { settings } = useStore()
+  const { settings, rules } = useStore()
   const { navigate } = useUI()
 
   const items = useMemo<Item[]>(() => {
@@ -48,19 +49,21 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
     if (rename) {
       out.push({ id: 'rename', group: 'Profile', label: `Set name to “${rename[1].trim()}”`, icon: UserRound, run: () => actions.rename(rename[1]) })
     } else if (parsed) {
+      const t = matchType(rules.types, parsed.type)
+      const unit = t?.unit ?? 'minutes'
       out.push({
         id: 'log',
         group: 'Commit',
-        label: `Log ${parsed.kind} · ${parsed.minutes} min${parsed.note ? ` · “${parsed.note}”` : ''}`,
-        hint: `+${parsed.minutes}xp`,
+        label: `Log ${t?.label ?? parsed.type} · ${fmtAmount(parsed.amount, unit)}${parsed.note ? ` · “${parsed.note}”` : ''}`,
+        hint: t ? `+${Math.round(parsed.amount * t.xpPerUnit)}xp · ${SKILL_LABEL[t.skill]}` : 'new type',
         icon: Plus,
-        run: () => actions.log(parsed.kind, parsed.minutes, parsed.note),
+        run: () => actions.log({ type: parsed.type, amount: parsed.amount, note: parsed.note }),
       })
     } else if (/^log\b/.test(query)) {
       out.push({
         id: 'log-usage',
         group: 'Commit',
-        label: 'log <thing> <minutes> [note]',
+        label: 'log <type> <amount> [unit] [note]',
         hint: 'e.g. log workout 45',
         icon: Terminal,
         disabled: true,
@@ -76,6 +79,7 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
         keywords: n.id,
         run: () => navigate(n.id),
       })),
+      { id: 'go-settings', group: 'Navigate', label: 'Open settings', icon: Settings2, keywords: 'xp rules rates types export import', run: () => navigate('settings') },
       { id: 'go-kit', group: 'Navigate', label: 'Open design kit', icon: Terminal, keywords: 'components system ui', run: () => navigate('kit') },
     ]
     const sys: Item[] = [
@@ -95,7 +99,6 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
         keywords: 'audio click volume',
         run: actions.toggleSound,
       },
-      { id: 'sample', group: 'System', label: 'Load sample data', icon: Database, keywords: 'seed demo fake', run: actions.loadSample },
       { id: 'wipe', group: 'System', label: 'Wipe all data', icon: Trash2, keywords: 'reset clear delete', run: actions.wipe },
       { id: 'name', group: 'System', label: 'Rename… (type “name Alex”)', icon: UserRound, keywords: 'profile user', fill: 'name ' },
     ]
@@ -105,7 +108,7 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
     if (!query) out.push(...tries)
     out.push(...nav.filter(match), ...sys.filter(match))
     return out
-  }, [q, actions, navigate, settings.nightShift, settings.sound])
+  }, [q, actions, navigate, settings.nightShift, settings.sound, rules])
 
   const selectable = items.filter((i) => !i.disabled)
   const current = selectable[Math.min(active, selectable.length - 1)]

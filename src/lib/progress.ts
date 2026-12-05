@@ -1,4 +1,24 @@
-import type { LogEntry } from './store'
+/* ───────── Level curve: XP needed to go from `level` to `level + 1` = 100 × level^1.5 ───────── */
+export const xpToNext = (level: number) => Math.round(100 * level ** 1.5)
+
+export type LevelInfo = { level: number; into: number; need: number }
+
+export function levelFromXp(xp: number): LevelInfo {
+  let level = 1
+  let rem = Math.max(0, xp)
+  while (rem >= xpToNext(level)) {
+    rem -= xpToNext(level)
+    level++
+  }
+  return { level, into: rem, need: xpToNext(level) }
+}
+
+/** Total XP required to reach `level` from zero. */
+export function xpForLevel(level: number) {
+  let t = 0
+  for (let l = 1; l < level; l++) t += xpToNext(l)
+  return t
+}
 
 /* ───────── Ranks: title changes with level ───────── */
 export const RANKS = [
@@ -36,31 +56,25 @@ export const fmtX = (x: number) => `x${Number.isInteger(x * 10) ? x.toFixed(1) :
 export type Skill = 'strength' | 'mind' | 'code' | 'persuasion'
 export const SKILL_IDS: Skill[] = ['strength', 'mind', 'code', 'persuasion']
 export const SKILL_LABEL: Record<Skill, string> = { strength: 'Strength', mind: 'Mind', code: 'Code', persuasion: 'Persuasion' }
-export const SKILL_XP_PER_LEVEL = 500
 
 const SKILL_MATCH: [RegExp, Skill][] = [
-  [/work-?out|gym|run|lift|train|yoga|walk|swim|bike|sport|steps|strength|cardio/, 'strength'],
+  [/work-?out|gym|run|lift|train|yoga|walk|swim|bike|sport|steps|strength|cardio|push|squat/, 'strength'],
   [/sale|outreach|call|pitch|network|negot|market|persua|email|linkedin|demo|cold/, 'persuasion'],
-  [/code|deep|dev|build|ship|design|eng|program|hack|pr\b|refactor/, 'code'],
+  [/code|coding|deep|dev|build|ship|design|eng|program|hack|refactor/, 'code'],
   [/read|learn|study|journal|medit|write|mind|course|book|think/, 'mind'],
 ]
 
-/** Which skill a log trains. Explicit `skill` wins; otherwise inferred from the kind. */
-export function skillOf(l: Pick<LogEntry, 'kind' | 'skill'>): Skill {
-  if (l.skill) return l.skill
-  for (const [re, s] of SKILL_MATCH) if (re.test(l.kind)) return s
+/** Best-guess skill for a new custom type name. */
+export function inferSkill(name: string): Skill {
+  const n = name.toLowerCase()
+  for (const [re, s] of SKILL_MATCH) if (re.test(n)) return s
   return 'mind'
 }
 
-export function skillStats(logs: LogEntry[]) {
-  const xp: Record<Skill, number> = { strength: 0, mind: 0, code: 0, persuasion: 0 }
-  for (const l of logs) xp[skillOf(l)] += l.xp
-  return SKILL_IDS.map((id) => ({
-    id,
-    xp: xp[id],
-    level: Math.floor(xp[id] / SKILL_XP_PER_LEVEL) + 1,
-    into: xp[id] % SKILL_XP_PER_LEVEL,
-  }))
+/** % change, or null when there is no baseline. */
+export function pctChange(cur: number, prev: number) {
+  if (prev === 0) return cur > 0 ? null : 0
+  return Math.round(((cur - prev) / prev) * 100)
 }
 
 /* ───────── Daily quests ───────── */

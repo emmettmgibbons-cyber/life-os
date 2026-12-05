@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps, type TooltipValueType } from 'recharts'
 import { Delta, GlassCard, Ticker } from '../../components'
 import { cn } from '../../lib/cn'
-import { SKILL_LABEL, skillOf, type Skill } from '../../lib/progress'
-import { pctChange } from '../../lib/stats'
+import { pctChange, SKILL_LABEL, type Skill } from '../../lib/progress'
 import { useStore } from '../../lib/store'
-import { dayKey, startOfWeek } from '../../lib/time'
+import { addDays, dayKey, startOfWeek } from '../../lib/time'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -39,13 +38,11 @@ export function WeeklyChart({
   onDay: (d: string | null) => void
   className?: string
 }) {
-  const { logs } = useStore()
+  const { items } = useStore()
   const [hover, setHover] = useState<number | null>(null)
 
   const data = useMemo<Row[]>(() => {
     const start = startOfWeek()
-    const prevStart = new Date(start)
-    prevStart.setDate(prevStart.getDate() - 7)
     const today = dayKey(Date.now())
     const rows: Row[] = DAYS.map((d, i) => {
       const date = new Date(start)
@@ -59,15 +56,17 @@ export function WeeklyChart({
         future: dayKey(date) > today,
       }
     })
-    for (const l of logs) {
-      if (skill && skillOf(l) !== skill) continue
-      const t = new Date(l.ts)
-      const idx = (t.getDay() + 6) % 7
-      if (l.ts >= start.getTime()) rows[idx].thisWeek += l.xp
-      else if (l.ts >= prevStart.getTime()) rows[idx].lastWeek += l.xp
+    const thisIdx = new Map(rows.map((r, i) => [r.key, i]))
+    const lastIdx = new Map(rows.map((r, i) => [addDays(r.key, -7), i]))
+    for (const it of items) {
+      if (skill && it.skill !== skill) continue
+      const a = thisIdx.get(it.date)
+      if (a !== undefined) rows[a].thisWeek += it.xp
+      const b = lastIdx.get(it.date)
+      if (b !== undefined) rows[b].lastWeek += it.xp
     }
     return rows
-  }, [logs, skill])
+  }, [items, skill])
 
   const total = data.reduce((a, r) => a + r.thisWeek, 0)
   const todayIdx = (new Date().getDay() + 6) % 7

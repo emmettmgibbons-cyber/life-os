@@ -50,9 +50,9 @@ function useResetCountdown() {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
 }
 
-function history(logs: { ts: number; quest?: string }[]) {
+function history(items: { date: string; quest?: unknown }[]) {
   const counts = new Map<string, number>()
-  for (const l of logs) if (l.quest) counts.set(dayKey(l.ts), (counts.get(dayKey(l.ts)) ?? 0) + 1)
+  for (const l of items) if (l.quest) counts.set(l.date, (counts.get(l.date) ?? 0) + 1)
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date()
     d.setDate(d.getDate() - (6 - i))
@@ -63,11 +63,11 @@ function history(logs: { ts: number; quest?: string }[]) {
 
 /** Today's 3 quests. Tick for bonus XP; untick to take it back. */
 export function Quests({ className }: { className?: string }) {
-  const { todayLogs, logs } = useStore()
+  const { todayItems, items } = useStore()
   const actions = useActions()
   const today = dayKey(Date.now())
   const quests = useMemo(() => questsFor(today), [today])
-  const doneLog = (id: string) => todayLogs.find((l) => l.quest === id)
+  const doneLog = (id: string) => todayItems.find((l) => l.quest?.id === id)
   const [bursts, setBursts] = useState<Record<string, number>>({})
   const resets = useResetCountdown()
 
@@ -161,7 +161,7 @@ export function Quests({ className }: { className?: string }) {
       <div className="mt-auto pt-6">
         <p className="label !text-[9.5px]">// last 7 days</p>
         <div className="mt-3 grid grid-cols-7 gap-2">
-          {history(logs).map((d) => (
+          {history(items).map((d) => (
             <div key={d.key} className="group/day flex flex-col items-center gap-1.5" title={`${d.label}: ${d.count}/3 quests`}>
               <div className="flex w-full flex-col-reverse gap-1">
                 {[0, 1, 2].map((i) => (

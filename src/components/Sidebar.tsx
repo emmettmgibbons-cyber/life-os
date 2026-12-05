@@ -10,6 +10,7 @@ import {
   NotebookPen,
   Pencil,
   Search,
+  Settings2,
   SquareTerminal,
   Swords,
   Volume2,
@@ -21,7 +22,7 @@ import type { Route } from '../hooks/useHashRoute'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useActions } from '../lib/actions'
 import { cn } from '../lib/cn'
-import { useStore, XP_PER_LEVEL } from '../lib/store'
+import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { Toggle } from './ui'
 
@@ -132,11 +133,12 @@ function Section({ wide, children }: { wide: boolean; children: string }) {
 }
 
 function Profile({ wide }: { wide: boolean }) {
-  const { settings, level, totalXp } = useStore()
+  const { settings, player, totalXp } = useStore()
+  const level = player.level
   const actions = useActions()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(settings.name)
-  const pct = ((totalXp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100
+  const pct = (player.into / player.need) * 100
 
   const avatar = (
     <span
@@ -270,6 +272,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
 
             <Section wide={wide}>System</Section>
             <ul className="flex flex-col gap-0.5">
+              <Row icon={Settings2} label="Settings" wide={wide} active={active === 'settings'} onClick={() => onNavigate('settings')} />
               <Row icon={Blocks} label="Design kit" wide={wide} active={active === 'kit'} onClick={() => onNavigate('kit')} />
               <Row
                 icon={Moon}

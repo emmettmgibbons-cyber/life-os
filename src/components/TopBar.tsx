@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Command, Moon, Search, Sun, Volume2, VolumeX } from 'lucide-react'
+import { Command, Moon, Search, Settings2, Sun, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useActions } from '../lib/actions'
 import { DAILY_TARGET_XP, useStore } from '../lib/store'
@@ -84,7 +84,7 @@ function BarButton({ label, onClick, children, className }: { label: string; onC
 export function TopBar() {
   const { todayXp, weekMinutes, settings } = useStore()
   const actions = useActions()
-  const { openPalette } = useUI()
+  const { openPalette, navigate } = useUI()
 
   return (
     <header className="glass-bar fixed inset-x-0 top-0 z-50 flex h-10 items-center gap-3 px-3 text-[11.5px] sm:px-4">
@@ -120,6 +120,9 @@ export function TopBar() {
         <span className="-mr-1 flex items-center">
           <BarButton label="Command palette" onClick={() => openPalette()} className="lg:hidden">
             <Search className="size-3.5" />
+          </BarButton>
+          <BarButton label="Settings" onClick={() => navigate('settings')} className="md:hidden">
+            <Settings2 className="size-3.5" />
           </BarButton>
           <BarButton label={settings.sound ? 'Mute sounds' : 'Unmute sounds'} onClick={actions.toggleSound} className="hidden sm:grid">
             {settings.sound ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}

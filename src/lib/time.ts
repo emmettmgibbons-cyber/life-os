@@ -52,3 +52,22 @@ export function timeAgo(ts: number, now = Date.now()) {
   if (h < 24) return `${h}h ago`
   return `${Math.round(h / 24)}d ago`
 }
+
+/** Parse a YYYY-MM-DD key as local noon (safe from DST edges). */
+export function fromKey(key: string) {
+  return new Date(`${key}T12:00:00`)
+}
+
+export function addDays(key: string, n: number) {
+  const d = fromKey(key)
+  d.setDate(d.getDate() + n)
+  return dayKey(d)
+}
+
+/** Timestamp on `date` at the current clock time (keeps same-day ordering natural when back-dating). */
+export function tsFor(date: string, clock = Date.now()) {
+  const c = new Date(clock)
+  const d = fromKey(date)
+  d.setHours(c.getHours(), c.getMinutes(), c.getSeconds(), c.getMilliseconds())
+  return d.getTime()
+}
