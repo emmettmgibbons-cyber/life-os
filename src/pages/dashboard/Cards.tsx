@@ -11,7 +11,7 @@ import { fmtHours, minutesOf } from './data'
 
 const fmtDelta = (d: number | null) => (d === null ? 'new' : `${d > 0 ? '+' : ''}${d}%`)
 
-const BANDS = ['bg-[#7d9bf4]', 'bg-[#f2a35e]', 'bg-[#c3a3ef]']
+const BANDS = ['bg-[#4a4a4c]', 'bg-[#38383a]', 'bg-[#2a2a2c]']
 
 /** Wallet stack: one band per activity type peeking above a front "balance" card. */
 export function CardStack({ className }: { className?: string }) {
@@ -64,7 +64,7 @@ export function CardStack({ className }: { className?: string }) {
             whileTap={{ scale: 0.94 }}
             onClick={() => openPalette('log ')}
             aria-label="Log a session"
-            className="absolute -right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-[#6f8ff0] text-white shadow-[0_6px_14px_-4px_rgba(0,0,0,0.5)] ring-4 ring-black transition-colors hover:bg-[#5f80e6]"
+            className="absolute -right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-[#111] text-white shadow-[0_6px_14px_-4px_rgba(0,0,0,0.5)] ring-4 ring-black transition-colors hover:bg-black"
           >
             <Plus className="size-5" />
           </motion.button>
