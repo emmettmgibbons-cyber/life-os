@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BuildBadge, CommandPalette, NAV, Sidebar, TopBar, useSidebarWide } from './components'
 import { cn } from './lib/cn'
 import { ROUTES, useHashRoute, type Route } from './hooks/useHashRoute'
@@ -12,14 +12,15 @@ import { DesignKit } from './pages/DesignKit'
 import { LogPage } from './pages/LogPage'
 import { Placeholder } from './pages/Placeholder'
 import { SettingsPage } from './pages/SettingsPage'
-import { TerminalPage } from './pages/TerminalPage'
+
+// the code page is a full-screen editor with its own fonts and highlighter: load it on demand
+const CodePage = lazy(() => import('./pages/code/CodePage'))
 
 function Page({ route }: { route: Route }) {
   if (route === 'dashboard') return <Dashboard />
   if (route === 'log') return <LogPage />
   if (route === 'kit') return <DesignKit />
   if (route === 'settings') return <SettingsPage />
-  if (route === 'terminal') return <TerminalPage />
   const item = NAV.find((n) => n.id === route)!
   return <Placeholder title={item.label} icon={item.icon} />
 }
@@ -43,9 +44,12 @@ function Shell() {
     else setDimKey((k) => k + 1)
   }, [settings.nightShift])
 
-  // ⌘K / Ctrl+K
+  // ⌘K / Ctrl+K (the code page has its own quick open)
+  const routeRef = useRef(route)
+  routeRef.current = route
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (routeRef.current === 'terminal') return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPalette((p) => ({ open: !p.open, prefill: '', id: p.open ? p.id : p.id + 1 }))
@@ -62,6 +66,15 @@ function Shell() {
   const prev = useRef(route)
   const dir = ROUTES.indexOf(route) >= ROUTES.indexOf(prev.current) ? 1 : -1
   prev.current = route
+
+  if (route === 'terminal')
+    return (
+      <UICtx.Provider value={ui}>
+        <Suspense fallback={<div className="fixed inset-0 bg-[#0a0a0a]" />}>
+          <CodePage />
+        </Suspense>
+      </UICtx.Provider>
+    )
 
   return (
     <UICtx.Provider value={ui}>

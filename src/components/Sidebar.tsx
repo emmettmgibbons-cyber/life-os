@@ -14,7 +14,7 @@ import {
   Settings,
   Search,
   Settings2,
-  SquareTerminal,
+  SquareCode,
   Volume2,
   Wallet,
   type LucideIcon,
@@ -31,7 +31,7 @@ import { Toggle } from './ui'
 export const NAV: { id: Route; label: string; icon: LucideIcon; group: 'Track' | 'Money' }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Track' },
   { id: 'log', label: 'Log', icon: NotebookPen, group: 'Track' },
-  { id: 'terminal', label: 'Terminal', icon: SquareTerminal, group: 'Track' },
+  { id: 'terminal', label: 'Code', icon: SquareCode, group: 'Track' },
   { id: 'portfolio', label: 'Portfolio', icon: Briefcase, group: 'Money' },
   { id: 'finances', label: 'Finances', icon: Wallet, group: 'Money' },
 ]
