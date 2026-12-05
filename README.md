@@ -12,6 +12,8 @@ npm run dev
 
 | Night Shift | Settings |
 | --- | --- |
+
+![Code page](docs/screenshots/code.png)
 | ![Night Shift](docs/screenshots/night-shift.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Using it
