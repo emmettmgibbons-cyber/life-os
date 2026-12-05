@@ -29,13 +29,20 @@ npm run dev
   - **Streak multiplier** on/off, the **level curve** table, profile name, and **export / import / wipe** of your data (JSON).
 - **Dashboard** (bento grid; every card reacts to hover and click), all computed from your entries:
   - **Player**: level, rank title (Initiate → Operator → Specialist → Architect → Legend at levels 1/5/10/20/35), total XP, animated ring to the next level. Hover the ring for %, click the card for the rank ladder.
-  - **Streak**: flame counter and the XP multiplier (x1.1 at 3d, x1.25 at 7d, x1.5 at 14d, x2 at 30d). Click for the tiers.
+  - **Streak**: flame counter and the XP multiplier (x1.1 at 3 days, x1.25 at 7, x1.5 at 30). Click for the tiers.
   - **Skills**: Strength, Mind, Code, Persuasion, each with its own level on the same curve. Click a skill to filter the chart and feed.
   - **Weekly XP** (Recharts): this week vs last week per day; hover for detail, click a day to filter the feed.
-  - **Today's quests**: 3 per day with flat bonus XP and a burst when ticked. Untick to take it back.
+  - **Today's quests**: 3 per day, generated from your activity types; they tick themselves when your logs hit the target. Click an open quest to log the rest.
   - **Recent activity**: click a row for the breakdown and Revert.
 - **Sidebar**: labeled on wide screens, collapses to icons (« button); auto-collapses under 1024px.
 - **Design kit**: ⌘K → "Open design kit" (`#/kit`) shows every component.
+
+## Game layer
+
+- **Streak**: any activity logged on a day keeps it alive. Multiplier tiers: x1.1 at 3 days, x1.25 at 7, x1.5 at 30 (toggle in Settings). Each entry earns the tier for the streak length on its own date.
+- **Daily quests** (`generateQuests`): every day 3 quests are picked from your activity types (types you used in the last 3 weeks are more likely). Each target sits a little above your usual daily amount for that type (defaults: 30 min / 20 pages / 50 reps). A quest completes automatically when that day's logs reach the target and adds its bonus XP; delete the entry and the bonus goes with it. Quests are generated once per day and stored.
+- **Achievements** (`src/lib/achievements.ts`): 15 badges on the **Quests** page (`#/quests`): First Commit, Hat Trick, Week Warrior, Unbreakable, Operator, Specialist, Side Quest, Full Clear, Questmaster, Iron Body, Big Brain, 10x Engineer, Closer, Bookworm, Deep Session. Locked badges are grayed out with a progress bar; unlocks toast and keep their date.
+- **Level up**: a full-screen glass overlay with a cyan light sweep, the level counting up, the new title (and "Promoted" on a rank change) and a short synthesized chime. Mute it with the speaker button in the overlay or the global sound toggle. Esc, click or "Back to work" closes it.
 
 ## XP engine (`src/lib/engine.ts`)
 

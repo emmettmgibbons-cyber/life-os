@@ -119,9 +119,9 @@ function Row({ item, editing, onEdit }: { item: Item; editing: boolean; onEdit: 
               <Pencil className="size-3.5" />
             </button>
           )}
-          <button type="button" aria-label="Delete" onClick={() => actions.remove(item)} className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-white/[0.06] hover:text-text">
+          {!item.synthetic && <button type="button" aria-label="Delete" onClick={() => actions.remove(item)} className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-white/[0.06] hover:text-text">
             <Trash2 className="size-3.5" />
-          </button>
+          </button>}
         </span>
       </div>
       <AnimatePresence initial={false}>{editing && <EditRow item={item} onDone={() => onEdit(false)} />}</AnimatePresence>

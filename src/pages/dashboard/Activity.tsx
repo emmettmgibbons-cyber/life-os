@@ -99,9 +99,13 @@ export function Activity({
                           <span>{formatClock(new Date(l.ts), false)}</span>
                           <span>{VERSION_PREFIX}{l.build}</span>
                           <span>{l.hash}</span>
-                          <button type="button" onClick={() => (l.quest ? actions.reopenQuest(l.id) : actions.remove(l))} className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-text/80 transition-colors hover:bg-white/[0.06] hover:text-text">
-                            <RotateCcw className="size-3" /> Revert
-                          </button>
+                          {l.synthetic ? (
+                            <span className="ml-auto text-muted/70">auto · daily quest</span>
+                          ) : (
+                            <button type="button" onClick={() => actions.remove(l)} className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-text/80 transition-colors hover:bg-white/[0.06] hover:text-text">
+                              <RotateCcw className="size-3" /> Revert
+                            </button>
+                          )}
                         </div>
                       </motion.div>
                     )}

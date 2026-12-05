@@ -193,7 +193,7 @@ function Streak() {
       className="lg:col-span-5"
     >
       <p className="text-[12.5px] text-muted">Each entry earns the multiplier for the streak length on its own day.</p>
-      <ul className={cn('mt-3 grid grid-cols-5 gap-1.5 transition-opacity', !on && 'opacity-40')}>
+      <ul className={cn('mt-3 grid grid-cols-4 gap-1.5 transition-opacity', !on && 'opacity-40')}>
         {MULTIPLIERS.map((m, i) => (
           <li key={m.days} className={cn('rounded-xl border px-1 py-2 text-center', on && i === cur ? 'border-accent/40 bg-accent/10' : 'border-white/[0.06] bg-white/[0.02]')}>
             <span className={cn('block font-mono text-[13px] font-semibold', on && i === cur ? 'text-accent' : 'text-text/85')}>{fmtX(m.x)}</span>

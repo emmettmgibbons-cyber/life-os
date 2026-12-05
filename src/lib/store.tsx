@@ -5,15 +5,18 @@ import {
   DEFAULT_TYPES,
   derive,
   fallbackType,
+  generateQuests,
   migrateLegacy,
   slug,
   type ActivityType,
   type Derived,
   type Entry,
   type Item,
+  type QuestMap,
   type QuestRef,
   type Rules,
 } from './engine'
+import { evaluateAchievements, type Achievement } from './achievements'
 import { rankFor } from './progress'
 import { dayKey, tsFor } from './time'
 
@@ -50,15 +53,18 @@ export type AddResult = {
   levelUp: number | null
   rankUp: string | null
   skillUps: { id: string; level: number }[]
+  questsCompleted: { title: string; bonus: number }[]
+  unlocked: Achievement[]
 }
 
-export type ExportBlob = { app: 'life-os'; version: 2; exportedAt: string; entries: Entry[]; rules: Rules; build: number; settings: Settings }
+export type ExportBlob = { app: 'life-os'; version: 2; exportedAt: string; entries: Entry[]; rules: Rules; build: number; settings: Settings; quests?: QuestMap }
 
 type Store = Derived & {
   entries: Entry[]
   rules: Rules
   build: number
   settings: Settings
+  achievements: Achievement[]
   typeById: (id: string) => ActivityType
   addEntry: (e: NewEntry) => AddResult
   updateEntry: (id: string, patch: EntryPatch) => Item | undefined
@@ -92,6 +98,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [build, setBuild] = useLocalStorage<number>('build', 2)
   const [rawSettings, setSettingsRaw] = useLocalStorage<Partial<Settings>>('settings', DEFAULT_SETTINGS)
   const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...rawSettings }), [rawSettings])
+  const [storedQuests, setStoredQuests] = useLocalStorage<QuestMap>('quests', {})
+  const [earnedAt, setEarnedAt] = useLocalStorage<Record<string, number>>('achievements', {})
 
   // effective rules: stored rules, built-ins guaranteed, and any type referenced by an entry but missing from the rules
   const rules = useMemo<Rules>(() => {
@@ -109,7 +117,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id)
   }, [])
 
-  const derived = useMemo(() => derive(entries, rules), [entries, rules, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  // today's quests are generated once (from history before today) and then kept for the day
+  const quests = useMemo<QuestMap>(
+    () => (storedQuests[today] ? storedQuests : { ...storedQuests, [today]: generateQuests(today, entries, rules) }),
+    [storedQuests, today, entries, rules],
+  )
+  useEffect(() => {
+    if (storedQuests[today]) return
+    const keepFrom = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10)
+    setStoredQuests((m) => Object.fromEntries([...Object.entries(m).filter(([d]) => d >= keepFrom), [today, quests[today]]]))
+  }, [storedQuests, today, quests, setStoredQuests])
+
+  const derived = useMemo(() => derive(entries, rules, new Date(), quests), [entries, rules, today, quests]) // eslint-disable-line react-hooks/exhaustive-deps
+  const achievements = useMemo(() => evaluateAchievements(derived, entries, rules, earnedAt), [derived, entries, rules, earnedAt])
+  // remember when each badge was first earned
+  useEffect(() => {
+    const fresh = achievements.filter((a) => a.earned && !a.earnedAt)
+    if (fresh.length) setEarnedAt((m) => ({ ...m, ...Object.fromEntries(fresh.map((a) => [a.id, Date.now()])) }))
+  }, [achievements, setEarnedAt])
 
   const typeById = useCallback((id: string) => rules.types.find((t) => t.id === id) ?? fallbackType(id), [rules])
 
@@ -128,7 +153,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         quest: input.quest,
       }
       const next = [entry, ...entries]
-      const after = derive(next, rules)
+      const after = derive(next, rules, new Date(), quests)
+      const before = new Set(derived.items.filter((i) => i.synthetic).map((i) => i.id))
+      const achAfter = evaluateAchievements(after, next, rules)
       setEntries(next)
       setBuild((b) => b + 1)
 
@@ -142,9 +169,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         levelUp,
         rankUp: rankAfter !== rankBefore ? rankAfter : null,
         skillUps: after.skills.filter((s, i) => s.level > derived.skills[i].level).map((s) => ({ id: s.id, level: s.level })),
+        questsCompleted: after.items.filter((i) => i.synthetic && !before.has(i.id)).map((i) => ({ title: i.quest!.title, bonus: i.xp })),
+        unlocked: achAfter.filter((a, i) => a.earned && !achievements[i].earned),
       }
     },
-    [build, entries, rules, derived, setEntries, setBuild],
+    [build, entries, rules, derived, quests, achievements, setEntries, setBuild],
   )
 
   const updateEntry = useCallback(
@@ -156,9 +185,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return merged
       })
       setEntries(next)
-      return derive(next, rules).items.find((i) => i.id === id)
+      return derive(next, rules, new Date(), quests).items.find((i) => i.id === id)
     },
-    [entries, rules, setEntries],
+    [entries, rules, quests, setEntries],
   )
 
   const deleteEntry = useCallback(
@@ -209,8 +238,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setSettings = useCallback((patch: Partial<Settings>) => setSettingsRaw((s) => ({ ...s, ...patch })), [setSettingsRaw])
 
   const exportData = useCallback(
-    (): ExportBlob => ({ app: 'life-os', version: 2, exportedAt: new Date().toISOString(), entries, rules, build, settings }),
-    [entries, rules, build, settings],
+    (): ExportBlob => ({ app: 'life-os', version: 2, exportedAt: new Date().toISOString(), entries, rules, build, settings, quests: storedQuests }),
+    [entries, rules, build, settings, storedQuests],
   )
 
   const importData = useCallback(
@@ -219,14 +248,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setRawRules(blob.rules)
       setBuild(blob.build)
       if (blob.settings) setSettingsRaw(blob.settings)
+      setStoredQuests(blob.quests ?? {})
     },
-    [setEntries, setRawRules, setBuild, setSettingsRaw],
+    [setEntries, setRawRules, setBuild, setSettingsRaw, setStoredQuests],
   )
 
   const wipe = useCallback(() => {
     setEntries([])
     setBuild(2)
-  }, [setEntries, setBuild])
+    setStoredQuests({})
+    setEarnedAt({})
+  }, [setEntries, setBuild, setStoredQuests, setEarnedAt])
 
   const value: Store = {
     ...derived,
@@ -234,6 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     rules,
     build,
     settings,
+    achievements,
     typeById,
     addEntry,
     updateEntry,

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Atmosphere, Backdrop, BuildBadge, CommandPalette, CursorGlow, NAV, Sidebar, TopBar, useSidebarWide } from './components'
+import { Atmosphere, Backdrop, BuildBadge, CommandPalette, CursorGlow, LevelUpOverlay, NAV, Sidebar, TopBar, useSidebarWide } from './components'
 import { cn } from './lib/cn'
 import { ROUTES, useHashRoute, type Route } from './hooks/useHashRoute'
 import { useUiSounds } from './hooks/useUiSounds'
@@ -11,6 +11,7 @@ import { Dashboard } from './pages/Dashboard'
 import { DesignKit } from './pages/DesignKit'
 import { LogPage } from './pages/LogPage'
 import { Placeholder } from './pages/Placeholder'
+import { QuestsPage } from './pages/QuestsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 function Page({ route }: { route: Route }) {
@@ -18,6 +19,7 @@ function Page({ route }: { route: Route }) {
   if (route === 'log') return <LogPage />
   if (route === 'kit') return <DesignKit />
   if (route === 'settings') return <SettingsPage />
+  if (route === 'quests') return <QuestsPage />
   const item = NAV.find((n) => n.id === route)!
   return <Placeholder title={item.label} icon={item.icon} />
 }
@@ -98,6 +100,7 @@ function Shell() {
       <BuildBadge />
       <CommandPalette open={palette.open} openId={palette.id} prefill={palette.prefill} onClose={() => setPalette((p) => ({ ...p, open: false }))} />
       <Atmosphere />
+      <LevelUpOverlay />
 
       <AnimatePresence>
         {dimKey > 0 && (

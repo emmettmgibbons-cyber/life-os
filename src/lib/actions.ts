@@ -1,6 +1,6 @@
 import { sound } from './sound'
 import { slug, UNIT_ONE, UNIT_SHORT, type ActivityType, type Entry, type Item, type Unit } from './engine'
-import { fmtX, inferSkill, rankFor, SKILL_LABEL, type Quest } from './progress'
+import { fmtX, inferSkill, SKILL_LABEL } from './progress'
 import { useStore, VERSION_PREFIX, type AddResult, type EntryPatch, type ExportBlob } from './store'
 import { useToast } from './toast'
 
@@ -21,8 +21,9 @@ export function useActions() {
 
   const announce = (r: AddResult) => {
     if (r.streakExtended && r.streak > 1) toast(`✓ Streak extended → ${r.streak}d`)
-    if (r.levelUp) toast(`✓ Released: level ${r.levelUp}`, 'major version bump')
-    if (r.rankUp) toast(`✓ Promoted: ${r.rankUp}`, `rank ${rankFor(r.levelUp ?? 1).index + 1} of 5`)
+    // level-ups get the full-screen overlay (LevelUpOverlay), not a toast
+    for (const q of r.questsCompleted) toast(`✓ Quest complete: ${q.title} +${q.bonus}xp`, 'daily quest')
+    for (const a of r.unlocked) toast(`✓ Achievement unlocked: ${a.title}`, a.desc)
     for (const s of r.skillUps) toast(`✓ ${SKILL_LABEL[s.id as keyof typeof SKILL_LABEL]} → lv ${s.level}`, 'skill up')
   }
 
@@ -66,21 +67,9 @@ export function useActions() {
     },
 
     remove(item: Item) {
+      if (item.synthetic) return
       const e = store.deleteEntry(item.id)
       if (e) undoDelete(e, `${item.quest ? item.quest.title : item.label} −${item.xp}xp`)
-    },
-
-    completeQuest(q: Quest) {
-      const r = store.addEntry({ type: 'quest', amount: 0, quest: { id: q.id, title: q.title, bonus: q.bonus, skill: q.skill } })
-      sound.deploy()
-      toast(`✓ Quest complete: ${q.title} +${q.bonus}xp`, `build ${VERSION_PREFIX}${r.item.build} · ${r.item.hash}`)
-      announce(r)
-      return r.item
-    },
-
-    reopenQuest(id: string) {
-      const e = store.deleteEntry(id)
-      if (e?.quest) toast(`↺ Quest reopened −${e.quest.bonus}xp`, e.quest.title)
     },
 
     toggleNightShift() {

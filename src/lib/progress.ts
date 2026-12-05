@@ -40,8 +40,7 @@ export const MULTIPLIERS = [
   { days: 0, x: 1 },
   { days: 3, x: 1.1 },
   { days: 7, x: 1.25 },
-  { days: 14, x: 1.5 },
-  { days: 30, x: 2 },
+  { days: 30, x: 1.5 },
 ] as const
 
 export function multiplierFor(streak: number) {
@@ -75,33 +74,4 @@ export function inferSkill(name: string): Skill {
 export function pctChange(cur: number, prev: number) {
   if (prev === 0) return cur > 0 ? null : 0
   return Math.round(((cur - prev) / prev) * 100)
-}
-
-/* ───────── Daily quests ───────── */
-export type Quest = { id: string; title: string; skill: Skill; bonus: number }
-
-const QUEST_POOL: Quest[] = [
-  { id: 'train-45', title: 'Train for 45 minutes', skill: 'strength', bonus: 50 },
-  { id: 'steps-10k', title: 'Hit 10,000 steps', skill: 'strength', bonus: 30 },
-  { id: 'read-20', title: 'Read 20 pages', skill: 'mind', bonus: 30 },
-  { id: 'journal', title: 'Journal for 10 minutes', skill: 'mind', bonus: 25 },
-  { id: 'ship-pr', title: 'Ship one pull request', skill: 'code', bonus: 60 },
-  { id: 'deep-90', title: 'One 90-minute deep work block', skill: 'code', bonus: 50 },
-  { id: 'outreach-10', title: 'Send 10 outreach messages', skill: 'persuasion', bonus: 40 },
-  { id: 'book-call', title: 'Book one sales call', skill: 'persuasion', bonus: 60 },
-]
-
-/** 3 quests for a day, each from a different skill; stable for that day. */
-export function questsFor(day: string): Quest[] {
-  let h = 0
-  for (const c of day) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  const skills = [...SKILL_IDS]
-  const picked: Quest[] = []
-  while (picked.length < 3) {
-    const s = skills.splice(h % skills.length, 1)[0]
-    const opts = QUEST_POOL.filter((q) => q.skill === s)
-    picked.push(opts[(h >>> 3) % opts.length])
-    h = (h * 1103515245 + 12345) >>> 0
-  }
-  return picked
 }

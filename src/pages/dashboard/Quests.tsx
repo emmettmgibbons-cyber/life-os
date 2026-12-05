@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GlassCard } from '../../components'
-import { useActions } from '../../lib/actions'
+import { UNIT_SHORT } from '../../lib/engine'
 import { cn } from '../../lib/cn'
-import { questsFor, SKILL_LABEL } from '../../lib/progress'
+import { SKILL_LABEL } from '../../lib/progress'
 import { useStore } from '../../lib/store'
 import { dayKey } from '../../lib/time'
+import { useUI } from '../../lib/ui'
 import { SKILL_ICON } from './skillIcons'
 
 const PARTICLES = 12
@@ -61,32 +62,42 @@ function history(items: { date: string; quest?: unknown }[]) {
   })
 }
 
-/** Today's 3 quests. Tick for bonus XP; untick to take it back. */
-export function Quests({ className }: { className?: string }) {
-  const { todayItems, items } = useStore()
-  const actions = useActions()
-  const today = dayKey(Date.now())
-  const quests = useMemo(() => questsFor(today), [today])
-  const doneLog = (id: string) => todayItems.find((l) => l.quest?.id === id)
+/**
+ * Today's 3 quests, generated from your activity types. They tick themselves when today's
+ * logs reach the target (bonus XP is added by the engine). Click an open quest to log the rest.
+ */
+export function Quests({ className, title = 'Today’s quests' }: { className?: string; title?: string }) {
+  const { todayQuests: quests, items } = useStore()
+  const { openPalette } = useUI()
   const [bursts, setBursts] = useState<Record<string, number>>({})
   const resets = useResetCountdown()
 
-  const done = quests.filter((q) => doneLog(q.id))
+  // burst when a quest flips to done while this card is on screen
+  const prevDone = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const now = new Set(quests.filter((q) => q.done).map((q) => q.id))
+    if (prevDone.current) {
+      const fresh = [...now].filter((id) => !prevDone.current!.has(id))
+      if (fresh.length) setBursts((b) => ({ ...b, ...Object.fromEntries(fresh.map((id) => [id, Date.now()])) }))
+    }
+    prevDone.current = now
+  }, [quests])
+
+  const done = quests.filter((q) => q.done)
   const earned = done.reduce((a, q) => a + q.bonus, 0)
-  const all = done.length === quests.length
+  const all = quests.length > 0 && done.length === quests.length
+  const doneLog = (id: string) => quests.find((q) => q.id === id)?.done
 
   const toggle = (id: string) => {
     const q = quests.find((x) => x.id === id)!
-    const existing = doneLog(id)
-    if (existing) return actions.reopenQuest(existing.id)
-    actions.completeQuest(q)
-    setBursts((b) => ({ ...b, [id]: Date.now() }))
+    if (q.done) return
+    openPalette(`log ${q.type} ${Math.max(1, q.target - q.progress)} `)
   }
 
   return (
     <GlassCard
-      title="Today’s quests"
-      meta={<span className="font-mono text-[11.5px]"><span className="text-text">{done.length}/3</span> · <span className="text-accent">+{earned}xp</span></span>}
+      title={title}
+      meta={<span className="font-mono text-[11.5px]"><span className="text-text">{done.length}/{quests.length}</span> · <span className="text-accent">+{earned}xp</span></span>}
       padding="lg"
       tilt={2}
       className={cn('flex h-full flex-col', className)}
@@ -94,14 +105,13 @@ export function Quests({ className }: { className?: string }) {
     >
       <ul className="flex flex-col gap-2.5">
         {quests.map((q) => {
-          const isDone = !!doneLog(q.id)
+          const isDone = q.done
           const Icon = SKILL_ICON[q.skill]
           return (
             <li key={q.id}>
               <motion.button
                 type="button"
-                role="checkbox"
-                aria-checked={isDone}
+                aria-label={`${q.title}${isDone ? ', complete' : `, ${q.progress} of ${q.target} ${UNIT_SHORT[q.unit]}. Log the rest`}`}
                 onClick={() => toggle(q.id)}
                 whileTap={{ scaleX: 1.02, scaleY: 0.94 }}
                 transition={{ type: 'spring', stiffness: 600, damping: 20 }}
@@ -132,6 +142,17 @@ export function Quests({ className }: { className?: string }) {
                   <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted">
                     <Icon className="size-3" />
                     {SKILL_LABEL[q.skill]}
+                    <span className="ml-auto font-mono text-[10.5px]">
+                      {Math.min(q.progress, q.target)}/{q.target} {UNIT_SHORT[q.unit]}
+                    </span>
+                  </span>
+                  <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/[0.06]">
+                    <motion.span
+                      className="block h-full rounded-full bg-accent"
+                      initial={false}
+                      animate={{ width: `${Math.min(1, q.progress / q.target) * 100}%`, opacity: isDone ? 0.5 : 1 }}
+                      transition={{ type: 'spring', stiffness: 90, damping: 18 }}
+                    />
                   </span>
                 </span>
 
@@ -187,7 +208,7 @@ export function Quests({ className }: { className?: string }) {
           ))}
         </div>
         <p className="mt-3 flex justify-between text-[12px] text-muted">
-          <span>{all ? <span className="text-accent">All clear. Bonus banked.</span> : `${3 - done.length} left`}</span>
+          <span>{all ? <span className="text-accent">All clear. Bonus banked.</span> : `${quests.length - done.length} left · click one to log it`}</span>
           <span>
             Resets in <span className="font-mono text-text/80">{resets}</span>
           </span>
