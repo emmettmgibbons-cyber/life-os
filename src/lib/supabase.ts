@@ -1,0 +1,8 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+// the publishable key is designed for browsers; row level security does the protecting
+const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined
+
+export const configured = Boolean(url && key)
+export const supabase: SupabaseClient = configured ? createClient(url!, key!, { auth: { persistSession: true, autoRefreshToken: true } }) : (null as unknown as SupabaseClient)

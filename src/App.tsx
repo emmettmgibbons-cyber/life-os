@@ -1,10 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { lazy, Suspense, useMemo } from 'react'
 import { useHashRoute, type Route } from './hooks/useHashRoute'
+import { AuthProvider, useAuth } from './lib/auth'
+import { DataProvider } from './lib/data'
 import { StoreProvider } from './lib/store'
 import { ToastProvider } from './lib/toast'
 import { UICtx } from './lib/ui'
 import { Dashboard } from './pages/Dashboard'
+import { Login } from './pages/Login'
 import { Menu, Nav, type NavLink } from './ui'
 
 // the code page carries its own highlighter: load it on demand
@@ -18,6 +21,7 @@ const LINKS: NavLink<Route>[] = [
 function Shell() {
   const [route, navigate] = useHashRoute()
   const reduce = useReducedMotion()
+  const { email, signOut } = useAuth()
   const ui = useMemo(() => ({ navigate, openPalette: () => {} }), [navigate])
 
   if (route === 'code')
@@ -32,7 +36,7 @@ function Shell() {
   return (
     <UICtx.Provider value={ui}>
       <div aria-hidden className="backdrop" />
-      <Nav links={LINKS} active={route} onNavigate={navigate} menu={<Menu items={[{ label: 'Manage data', onSelect: () => navigate('manage') }]} />} />
+      <Nav links={LINKS} active={route} onNavigate={navigate} menu={<Menu header={email} items={[{ label: 'Manage data', onSelect: () => navigate('manage') }, { label: 'Sign out', onSelect: signOut }]} />} />
       <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-24 pt-[calc(var(--nav-h)+40px)]">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={route} initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
@@ -44,12 +48,26 @@ function Shell() {
   )
 }
 
+/** Nothing renders behind this gate without a signed-in session. */
+function Gate() {
+  const { session } = useAuth()
+  if (session === undefined) return <div className="fixed inset-0 bg-bg" />
+  if (!session) return <Login />
+  return (
+    <DataProvider>
+      <StoreProvider>
+        <ToastProvider>
+          <Shell />
+        </ToastProvider>
+      </StoreProvider>
+    </DataProvider>
+  )
+}
+
 export default function App() {
   return (
-    <StoreProvider>
-      <ToastProvider>
-        <Shell />
-      </ToastProvider>
-    </StoreProvider>
+    <AuthProvider>
+      <Gate />
+    </AuthProvider>
   )
 }
