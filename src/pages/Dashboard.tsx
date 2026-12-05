@@ -1,14 +1,18 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUpRight, Command, Database, Dumbbell, Flame, Moon, Plus, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Command, Database, Flame, Moon, Plus, X, type LucideIcon } from 'lucide-react'
 import { Button } from '../components'
 import { useActions } from '../lib/actions'
 import { useStore } from '../lib/store'
 import { dayKey, sessionId } from '../lib/time'
 import { useUI } from '../lib/ui'
-import { CommitsTable, QuickLog, WeeklyTarget } from './dashboard/Bottom'
-import { HourChart, XpChart } from './dashboard/Charts'
-import { Overview } from './dashboard/Overview'
-import { Advisor, Breakdown, Recent } from './dashboard/Side'
+import { useState } from 'react'
+import type { Skill } from '../lib/progress'
+import { Activity } from './dashboard/Activity'
+import { PlayerCard } from './dashboard/PlayerCard'
+import { Quests } from './dashboard/Quests'
+import { Skills } from './dashboard/Skills'
+import { StreakCard } from './dashboard/StreakCard'
+import { WeeklyChart } from './dashboard/WeeklyChart'
 
 type Notice = { id: string; icon: LucideIcon; text: string; cta: string; go: () => void }
 
@@ -58,73 +62,42 @@ function NoticeBar() {
   )
 }
 
-const PILLS: [string, number, LucideIcon][] = [
-  ['workout', 45, Dumbbell],
-  ['deep-work', 60, Sparkles],
-  ['sales', 60, ArrowUpRight],
-]
-
 export function Dashboard() {
   const s = useStore()
-  const actions = useActions()
   const { openPalette } = useUI()
+  // cross-card filters: a skill (from Skills) and a day (from the chart) narrow the activity feed
+  const [skill, setSkill] = useState<Skill | null>(null)
+  const [day, setDay] = useState<string | null>(null)
 
   return (
     <div className="flex flex-col gap-4">
-      {/* header: greeting + action pills */}
-      <header className="flex flex-col gap-4 pt-1 xl:flex-row xl:items-end xl:justify-between">
+      <header className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="label">
             // DASHBOARD <span className="text-white/20">·</span> SESSION {sessionId()}
           </p>
-          <h1 className="mt-2 text-[1.9rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2.2rem]">Welcome back, {s.settings.name}!</h1>
+          <h1 className="mt-2 text-[1.9rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2.2rem]">Welcome back, {s.settings.name}.</h1>
         </div>
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div className="flex gap-2">
+          <Button variant="ghost" icon={<Command />} onClick={() => openPalette()}>
+            Command
+          </Button>
           <Button variant="primary" icon={<Plus />} onClick={() => openPalette('log ')}>
             Ship it
-          </Button>
-          {PILLS.map(([k, m, Icon]) => (
-            <Button key={k} icon={<Icon />} onClick={() => actions.log(k, m)} className="!rounded-full">
-              {k} <span className="font-mono text-muted">{m}</span>
-            </Button>
-          ))}
-          <Button variant="glass" icon={<Command />} onClick={() => openPalette()} className="!rounded-full">
-            Command
           </Button>
         </div>
       </header>
 
       <NoticeBar />
 
-      {/* main grid */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
-          <Overview />
-          <XpChart />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-          <Advisor />
-          <Breakdown />
-          <Recent />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7">
-          <WeeklyTarget />
-        </div>
-        <div className="min-w-0 lg:col-span-5">
-          <QuickLog />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-8">
-          <CommitsTable />
-        </div>
-        <div className="min-w-0 lg:col-span-4">
-          <HourChart />
-        </div>
+      {/* bento grid */}
+      <div className="grid grid-flow-row-dense grid-cols-1 gap-4 md:grid-cols-6 lg:grid-cols-12">
+        <PlayerCard className="md:col-span-3 md:row-span-2 lg:col-span-4" />
+        <StreakCard className="md:col-span-3 lg:col-span-3" />
+        <Quests className="md:col-span-6 md:row-start-3 lg:col-span-5 lg:row-span-2 lg:row-start-auto" />
+        <Skills selected={skill} onSelect={setSkill} className="md:col-span-3 lg:col-span-3" />
+        <WeeklyChart skill={skill} day={day} onDay={setDay} className="md:col-span-6 lg:col-span-7" />
+        <Activity skill={skill} day={day} onClearSkill={() => setSkill(null)} onClearDay={() => setDay(null)} className="md:col-span-6 lg:col-span-5" />
       </div>
     </div>
   )

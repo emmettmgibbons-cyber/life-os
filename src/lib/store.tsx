@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
+import { multiplierFor, type Skill } from './progress'
+import { sampleLogs } from './stats'
 import { computeStreak, dayKey, startOfWeek } from './time'
 
 export type LogEntry = {
@@ -12,7 +14,15 @@ export type LogEntry = {
   note?: string
   ts: number
   build: number
+  /** skill this trains; inferred from `kind` when absent */
+  skill?: Skill
+  /** streak multiplier applied when it was logged */
+  multiplier?: number
+  /** daily quest id, for quest bonuses */
+  quest?: string
 }
+
+export type AddOptions = { note?: string; xp?: number; skill?: Skill; quest?: string }
 
 export type Settings = {
   nightShift: boolean
@@ -52,7 +62,7 @@ type Store = {
   weekByDay: number[]
   streak: number
   level: number
-  addLog: (kind: string, minutes: number, note?: string) => AddResult
+  addLog: (kind: string, minutes: number, opts?: AddOptions) => AddResult
   removeLog: (id: string) => LogEntry | undefined
   setSettings: (patch: Partial<Settings>) => void
   /** Replace all logs (sample data / wipe). */
@@ -69,6 +79,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [rawSettings, setSettingsRaw] = useLocalStorage<Partial<Settings>>('settings', DEFAULT_SETTINGS)
   // merge so settings saved by older versions pick up new defaults
   const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...rawSettings }), [rawSettings])
+
+  // first run: start with sample data so every panel has something to show
+  useEffect(() => {
+    if (localStorage.getItem('life-os:seeded')) return
+    localStorage.setItem('life-os:seeded', '1')
+    if (logs.length === 0) {
+      const sample = sampleLogs()
+      setLogs(sample)
+      setBuild(sample[0]?.build ?? 2)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // re-derive "today"/"this week" when the clock rolls past midnight
   const [today, setToday] = useState(() => dayKey(Date.now()))
@@ -112,23 +134,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [logs, today])
 
   const addLog = useCallback(
-    (kind: string, minutes: number, note?: string): AddResult => {
+    (kind: string, minutes: number, opts: AddOptions = {}): AddResult => {
       const ts = Date.now()
+      const hadToday = derived.days.has(dayKey(ts))
+      const nextDays = new Set(derived.days).add(dayKey(ts))
+      // streak multiplier (from the streak this log produces) applies to time-based XP; quest bonuses are flat
+      const mult = opts.xp === undefined ? multiplierFor(computeStreak(nextDays)).x : 1
       const entry: LogEntry = {
         id: `${ts.toString(36)}-${hex()}`,
         hash: hex(),
         kind,
         minutes,
-        xp: minutes,
-        note: note?.trim() || undefined,
+        xp: opts.xp ?? Math.round(minutes * mult),
+        note: opts.note?.trim() || undefined,
         ts,
         build: build + 1,
+        skill: opts.skill,
+        multiplier: mult,
+        quest: opts.quest,
       }
       setLogs((l) => [entry, ...l])
       setBuild((b) => b + 1)
 
-      const hadToday = derived.days.has(dayKey(ts))
-      const nextDays = new Set(derived.days).add(dayKey(ts))
       const nextLevel = Math.floor((derived.totalXp + entry.xp) / XP_PER_LEVEL) + 1
       return {
         entry,

@@ -124,11 +124,13 @@ export function sampleLogs(days = 75, now = new Date()): LogEntry[] {
     ['reading', 15, 45, ['', 'high output mgmt']],
     ['outreach', 20, 60, ['cold emails', 'linkedin', '']],
     ['design', 30, 90, ['dashboard v2', 'logo pass', '']],
+    ['journal', 10, 25, ['', 'weekly review']],
+    ['run', 25, 50, ['5k', 'intervals', '']],
   ]
   const hours = [9, 10, 11, 14, 16, 19, 21, 22, 22, 23, 23, 0, 1]
   const out: Omit<LogEntry, 'build'>[] = []
   for (let d = days; d >= 0; d--) {
-    if (Math.random() > (d === 0 ? 1 : 0.8)) continue
+    if (d > 9 && Math.random() > 0.8) continue
     const n = 1 + Math.floor(Math.random() * 3)
     for (let i = 0; i < n; i++) {
       const [kind, lo, hi, notes] = kinds[Math.floor(Math.random() * kinds.length)]
@@ -146,6 +148,19 @@ export function sampleLogs(days = 75, now = new Date()): LogEntry[] {
         note: notes[Math.floor(Math.random() * notes.length)] || undefined,
         ts: date.getTime(),
       })
+    }
+  }
+  // past quest clears (not today: those are yours to tick)
+  for (let d = 1; d <= 14; d++) {
+    const date = new Date(now)
+    date.setDate(date.getDate() - d)
+    const n = Math.floor(Math.random() * 4)
+    for (let i = 0; i < n; i++) {
+      date.setHours(20 + i, 30, 0, 0)
+      const [skill, title, bonus] = (
+        [['strength', 'Train for 45 minutes', 50], ['mind', 'Read 20 pages', 30], ['code', 'Ship one pull request', 60], ['persuasion', 'Send 10 outreach messages', 40]] as const
+      )[(d + i) % 4]
+      out.push({ id: `${date.getTime().toString(36)}-${hex()}`, hash: hex(), kind: 'quest', minutes: 0, xp: bonus, note: title, ts: date.getTime(), skill, quest: `sample-${d}-${i}` })
     }
   }
   out.sort((a, b) => a.ts - b.ts)

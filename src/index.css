@@ -192,3 +192,20 @@
 /* hide scrollbar chrome but keep scrolling */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* ───────────────────────── Dashboard extras ───────────────────────── */
+@keyframes flicker {
+  0%, 100% { transform: scale(1) rotate(-1deg); opacity: 1; }
+  25%      { transform: scale(1.04, 0.97) rotate(1.5deg); opacity: 0.9; }
+  50%      { transform: scale(0.97, 1.05) rotate(-2deg); opacity: 1; }
+  75%      { transform: scale(1.03, 0.98) rotate(1deg); opacity: 0.85; }
+}
+.flicker { animation: flicker 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.group:hover .flicker { animation-duration: 0.7s; }
+@media (prefers-reduced-motion: reduce) { .flicker { animation: none; } }
+
+/* Recharts in theme colours (CSS beats SVG presentation attributes, so Night Shift just works) */
+.rc-ghost .recharts-rectangle { fill: rgba(255, 255, 255, 0.07); }
+.rc-cell { fill: rgb(var(--accent-rgb) / 0.4); transition: fill 200ms; cursor: pointer; }
+.rc-cell.is-hot { fill: var(--color-accent); }
+.recharts-surface:focus, .recharts-wrapper:focus, .recharts-wrapper *:focus { outline: none; }

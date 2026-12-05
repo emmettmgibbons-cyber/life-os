@@ -16,8 +16,14 @@ npm run dev
   `log workout 45`, `log sales 60 closed acme`, `deep-work 90`. Format: `log <thing> <minutes> [note]`.
 - Every log is a "commit": minutes become XP, the build number bumps (`v1.3.N`), and a toast reports it.
 - **Top bar**: weekly grind hours (`up 3h 15m`), daily energy battery (today's XP / 240), live status and clock, sound and Night Shift toggles.
-- **Dashboard**: greeting and quick-ship pills, Overview performance (Day/Week/Month/Year vs the same point last period), an XP bar chart (30D/90D/1Y, hover for detail), Advisor tips, this week's top streams, recent activity, weekly hours target, quick log, commits table and a time-of-day chart.
-- **Empty?** Use the notice bar or ⌘K → "Load sample data" to fill it with ~10 weeks of fake history. ⌘K → "Wipe all data" resets everything. Rename yourself by typing `name Alex` in ⌘K or with the pencil on the sidebar profile.
+- **Dashboard** (bento grid; every card reacts to hover and click):
+  - **Player**: level, rank title (Initiate → Operator → Specialist → Architect → Legend at levels 1/5/10/20/35), total XP, animated ring to the next level. Hover the ring for %, click the card for the rank ladder.
+  - **Streak**: flame counter and the live XP multiplier (x1.1 at 3d, x1.25 at 7d, x1.5 at 14d, x2 at 30d). It applies to every timed log. Click for the tiers.
+  - **Skills**: Strength, Mind, Code, Persuasion, each levelling every 500 XP. Logs map to a skill by name (workout → Strength, reading → Mind, deep-work → Code, sales → Persuasion). Click a skill to filter the chart and feed.
+  - **Weekly XP** (Recharts): this week vs last week per day; hover for detail, click a day to filter the feed.
+  - **Today's quests**: 3 per day, each from a different skill, with flat bonus XP and a burst when ticked. Untick to take it back. Shows the last 7 days of clears.
+  - **Recent activity**: click a row for details and Revert.
+- **Sample data**: the first run seeds ~10 weeks of history. ⌘K → "Wipe all data" clears it; ⌘K → "Load sample data" brings it back. Rename yourself by typing `name Alex` in ⌘K or with the pencil on the sidebar profile.
 - **Sidebar**: labeled on wide screens, collapses to icons (« button); auto-collapses under 1024px.
 - **Log page**: form-based logging and the full commit history; hover a row to revert it.
 - **Design kit**: ⌘K → "Open design kit" (`#/kit`) shows every component.
