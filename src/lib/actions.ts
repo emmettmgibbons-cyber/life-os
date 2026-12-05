@@ -1,7 +1,6 @@
 import { sound } from './sound'
 import { slug, UNIT_ONE, UNIT_SHORT, type ActivityType, type Entry, type Item, type Unit } from './engine'
-import { fmtX, inferSkill, SKILL_LABEL } from './progress'
-import { useStore, VERSION_PREFIX, type AddResult, type EntryPatch, type ExportBlob } from './store'
+import { useStore, VERSION_PREFIX, type EntryPatch, type ExportBlob } from './store'
 import { useToast } from './toast'
 
 export const fmtAmount = (amount: number, unit: Unit | null) =>
@@ -19,25 +18,17 @@ export function useActions() {
   const store = useStore()
   const toast = useToast()
 
-  const announce = (r: AddResult) => {
-    if (r.streakExtended && r.streak > 1) toast(`✓ Streak extended → ${r.streak}d`)
-    // level-ups get the full-screen overlay (LevelUpOverlay), not a toast
-    for (const q of r.questsCompleted) toast(`✓ Quest complete: ${q.title} +${q.bonus}xp`, 'daily quest')
-    for (const a of r.unlocked) toast(`✓ Achievement unlocked: ${a.title}`, a.desc)
-    for (const s of r.skillUps) toast(`✓ ${SKILL_LABEL[s.id as keyof typeof SKILL_LABEL]} → lv ${s.level}`, 'skill up')
-  }
-
-  /** Existing type for a name, or a new custom one (minutes, 1 XP/min, skill guessed from the name). */
+  /** Existing type for a name, or a new custom one (in minutes). */
   const ensureType = (name: string, partial?: Partial<ActivityType>) => {
     const found = matchType(store.rules.types, name)
     if (found) return { type: found, created: false }
     const label = name.trim().replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase()).slice(0, 24)
-    const type = store.createType(label, { skill: inferSkill(name), ...partial })
+    const type = store.createType(label, partial)
     return { type, created: true }
   }
 
   const undoDelete = (e: Entry, label: string) =>
-    toast(`↺ Reverted: ${label}`, `commit ${e.hash}`, {
+    toast(`↺ Deleted: ${label}`, `commit ${e.hash}`, {
       label: 'Undo',
       run: () => {
         store.restoreEntry(e)
@@ -50,26 +41,24 @@ export function useActions() {
 
     log(input: { type: string; amount: number; note?: string; date?: string }) {
       const { type, created } = ensureType(input.type)
-      if (created) toast(`✓ New type: ${type.label}`, `${type.xpPerUnit} xp/${UNIT_ONE[type.unit]} · ${SKILL_LABEL[type.skill]}`)
+      if (created) toast(`✓ New type: ${type.label}`, `tracked in ${type.unit}`)
       const amount = Math.max(1, Math.min(9999, Math.round(input.amount)))
       const r = store.addEntry({ type: type.id, amount, note: input.note, date: input.date })
       sound.deploy()
-      const mult = r.item.mult > 1 ? ` (${fmtX(r.item.mult)})` : ''
-      toast(`✓ Deployed: ${type.label} ${fmtAmount(amount, type.unit)} +${r.item.xp}xp${mult}`, `build ${VERSION_PREFIX}${r.item.build} · ${r.item.hash}`)
-      announce(r)
+      toast(`✓ Logged: ${type.label} ${fmtAmount(amount, type.unit)}`, `build ${VERSION_PREFIX}${r.item.build} · ${r.item.hash}`)
+      if (r.streakExtended && r.streak > 1) toast(`✓ Streak extended → ${r.streak}d`)
       return r.item
     },
 
     update(id: string, patch: EntryPatch) {
       const it = store.updateEntry(id, patch)
-      if (it) toast(`✓ Amended: ${it.label} ${fmtAmount(it.amount, it.unit)} → ${it.xp}xp`, `commit ${it.hash}`)
+      if (it) toast(`✓ Updated: ${it.label} ${fmtAmount(it.amount, it.unit)}`, `commit ${it.hash}`)
       return it
     },
 
     remove(item: Item) {
-      if (item.synthetic) return
       const e = store.deleteEntry(item.id)
-      if (e) undoDelete(e, `${item.quest ? item.quest.title : item.label} −${item.xp}xp`)
+      if (e) undoDelete(e, `${item.label} ${fmtAmount(item.amount, item.unit)}`)
     },
 
     toggleNightShift() {
@@ -133,4 +122,20 @@ export function parseLog(input: string) {
     .match(/^(?:log\s+)?([a-z][a-z0-9 _-]*?)\s+(\d{1,4})(?:\s*(m|min|mins|minutes|p|pg|pgs|page|pages|r|rep|reps)\b)?(?:\s+(.+))?$/i)
   if (!m) return null
   return { type: m[1].trim().toLowerCase(), amount: Number(m[2]), note: m[4] }
+}
+
+/** "2h 15m · 40 pages · 120 reps" for a set of items (empty parts skipped). */
+export function fmtTotals(items: { amount: number; unit: Unit }[]) {
+  const t = { minutes: 0, pages: 0, reps: 0 }
+  for (const i of items) t[i.unit] += i.amount
+  const parts: string[] = []
+  if (t.minutes) parts.push(fmtMinutes(t.minutes))
+  if (t.pages) parts.push(`${t.pages} pages`)
+  if (t.reps) parts.push(`${t.reps} reps`)
+  return parts.join(' · ') || '0m'
+}
+
+export function fmtMinutes(m: number) {
+  const h = Math.floor(m / 60)
+  return h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`
 }

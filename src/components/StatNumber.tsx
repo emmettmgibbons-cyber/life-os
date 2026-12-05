@@ -30,7 +30,7 @@ type StatNumberProps = {
   prefix?: string
   suffix?: string
   decimals?: number
-  /** Use the accent colour (for XP, progress, active values). */
+  /** Use the accent colour (for progress and active values). */
   accent?: boolean
   size?: 'sm' | 'md' | 'lg' | 'xl'
   duration?: number

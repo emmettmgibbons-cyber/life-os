@@ -46,14 +46,5 @@ export const sound = {
     blip(880, 0.025, 0.12)
     blip(1320, 0.022, 0.18, 'sine', 0.075)
   },
-  /** short rising arpeggio + shimmer for a level-up (~0.9s) */
-  levelUp() {
-    const notes = [523.25, 659.25, 783.99, 1046.5]
-    notes.forEach((f, i) => {
-      blip(f, 0.045, 0.32, 'triangle', i * 0.085, 1)
-      blip(f * 2, 0.012, 0.25, 'sine', i * 0.085 + 0.01, 1)
-    })
-    blip(1567.98, 0.03, 0.6, 'sine', 0.36, 1.02)
-    blip(2093, 0.012, 0.7, 'sine', 0.42, 1)
-  },
+
 }

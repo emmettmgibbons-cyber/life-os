@@ -9,7 +9,7 @@ export const FILES: FakeFile[] = [
     lang: 'ts',
     typed: true,
     code: `import { Tensor, softmax } from './tensor'
-import type { Entry, SkillVector } from '../types'
+import type { Entry, FocusVector } from '../types'
 
 // Predicts tomorrow's best activity from the last 21 days of entries.
 export class NeuralEngine {
@@ -20,7 +20,7 @@ export class NeuralEngine {
     this.weights = Tensor.random([dims, dims], { seed: 0x1fe })
   }
 
-  forward(input: SkillVector): number[] {
+  forward(input: FocusVector): number[] {
     const z = this.weights.matmul(Tensor.from(input))
     return softmax(z.data)
   }
@@ -29,16 +29,16 @@ export class NeuralEngine {
     let loss = 0
     for (let epoch = 0; epoch < epochs; epoch++) {
       for (const e of entries) {
-        const pred = this.forward(e.skills)
+        const pred = this.forward(e.focus)
         const grad = pred.map((p, i) => p - (i === e.target ? 1 : 0))
-        this.weights = this.weights.sub(Tensor.outer(grad, e.skills).scale(this.lr))
+        this.weights = this.weights.sub(Tensor.outer(grad, e.focus).scale(this.lr))
         loss += -Math.log(pred[e.target] + 1e-9)
       }
     }
     return loss / (epochs * entries.length)
   }
 
-  suggest(today: SkillVector): string {
+  suggest(today: FocusVector): string {
     const scores = this.forward(today)
     const best = scores.indexOf(Math.max(...scores))
     return ['workout', 'reading', 'coding', 'sales'][best]
@@ -47,38 +47,30 @@ export class NeuralEngine {
 `,
   },
   {
-    path: 'src/daemon/xp_daemon.rs',
+    path: 'src/daemon/log_daemon.rs',
     lang: 'rs',
     typed: true,
     code: `use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-/// Watches the log directory and commits XP for every new entry.
-pub struct XpDaemon {
-    rates: HashMap<String, f32>,
-    streak: u32,
+/// Watches the log directory and commits every new entry to the ledger.
+pub struct LogDaemon {
+    units: HashMap<String, &'static str>,
+    totals: HashMap<String, u32>,
     started: Instant,
 }
 
-impl XpDaemon {
-    pub fn new(rates: HashMap<String, f32>) -> Self {
-        Self { rates, streak: 0, started: Instant::now() }
-    }
-
-    fn multiplier(&self) -> f32 {
-        match self.streak {
-            30.. => 1.5,
-            7..=29 => 1.25,
-            3..=6 => 1.1,
-            _ => 1.0,
-        }
+impl LogDaemon {
+    pub fn new(units: HashMap<String, &'static str>) -> Self {
+        Self { units, totals: HashMap::new(), started: Instant::now() }
     }
 
     pub fn commit(&mut self, kind: &str, amount: u32) -> Result<u32, String> {
-        let rate = self.rates.get(kind).ok_or(format!("unknown type: {}", kind))?;
-        let xp = (amount as f32 * rate * self.multiplier()).round() as u32;
-        println!("[XP_DAEMON] {}.log committed +{}xp", kind, xp);
-        Ok(xp)
+        let unit = self.units.get(kind).ok_or(format!("unknown type: {}", kind))?;
+        let total = self.totals.entry(kind.to_string()).or_insert(0);
+        *total += amount;
+        println!("[DAEMON] {}.log committed {} {}", kind, amount, unit);
+        Ok(*total)
     }
 
     pub fn uptime(&self) -> Duration {
@@ -132,50 +124,41 @@ func (g *StreakGuard) Length(now time.Time) (int, error) {
 `,
   },
   {
-    path: 'scripts/quest_gen.py',
+    path: 'scripts/weekly_report.py',
     lang: 'py',
     typed: true,
-    code: `import random
+    code: `from collections import defaultdict
 from dataclasses import dataclass
-from statistics import median
+from datetime import date, timedelta
 
 @dataclass
-class Quest:
+class Line:
     type: str
-    target: int
-    bonus: int
+    total: int
+    sessions: int
 
-STEP = {"minutes": 5, "pages": 5, "reps": 10}
-
-def generate(day: str, history: list[dict], types: list[dict]) -> list[Quest]:
-    """Pick 3 activity types, weighted by recent use, with stretch targets."""
-    rng = random.Random(day)
-    weights = [1 + sum(1 for h in history if h["type"] == t["id"]) for t in types]
-    picked = []
-    pool = list(zip(types, weights))
-    while len(picked) < 3 and pool:
-        t, _ = rng.choices(pool, weights=[w for _, w in pool])[0]
-        pool = [(x, w) for x, w in pool if x is not t]
-        picked.append(t)
-
-    quests = []
-    for t in picked:
-        amounts = [h["amount"] for h in history if h["type"] == t["id"]] or [30]
-        step = STEP[t["unit"]]
-        target = round(median(amounts) * rng.uniform(1.05, 1.25) / step) * step
-        quests.append(Quest(t["id"], target, max(20, min(120, target // 2))))
-    return quests
+def weekly_report(entries: list[dict], today: date) -> list[Line]:
+    """Totals per activity type for the last 7 days, biggest first."""
+    since = (today - timedelta(days=6)).isoformat()
+    totals = defaultdict(lambda: [0, 0])
+    for e in entries:
+        if e["date"] >= since:
+            totals[e["type"]][0] += e["amount"]
+            totals[e["type"]][1] += 1
+    lines = [Line(t, a, n) for t, (a, n) in totals.items()]
+    return sorted(lines, key=lambda l: l.total, reverse=True)
 
 if __name__ == "__main__":
-    print(generate("2026-12-05", [], [{"id": "coding", "unit": "minutes"}]))
+    for line in weekly_report([], date.today()):
+        print(f"{line.type:<10}{line.total:>6}  ({line.sessions} sessions)")
 `,
   },
   {
     path: 'Cargo.toml',
     lang: 'toml',
     code: `[package]
-name = "xp-daemon"
-version = "1.3.0"
+name = "log-daemon"
+version = "1.4.0"
 edition = "2021"
 
 [dependencies]
@@ -191,9 +174,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 daemon:
   watch: ./logs
   flush_interval_ms: 250
-streak:
-  tiers: [1.0, 1.1, 1.25, 1.5]
-  thresholds: [0, 3, 7, 30]
+goals:
+  monthly_hours: 40
+  week_starts: monday
 display:
   night_shift: auto
   crt: false
@@ -204,10 +187,10 @@ display:
     lang: 'md',
     code: `# life-os
 
-Personal operating system. Minutes in, XP out.
+Personal operating system. Log the work, watch the line.
 
     $ life-os log workout 45
-    ✓ committed +45xp
+    ✓ committed workout 45 min
 
 Quiet, focused, shipping.
 `,
@@ -235,16 +218,16 @@ export const TREE: TreeNode[] = [
         name: 'daemon',
         path: 'src/daemon',
         children: [
-          { name: 'xp_daemon.rs', path: 'src/daemon/xp_daemon.rs' },
+          { name: 'log_daemon.rs', path: 'src/daemon/log_daemon.rs' },
           { name: 'watcher.rs', path: 'src/daemon/watcher.rs' },
         ],
       },
       { name: 'types.ts', path: 'src/types.ts' },
     ],
   },
-  { name: 'scripts', path: 'scripts', children: [{ name: 'quest_gen.py', path: 'scripts/quest_gen.py' }] },
+  { name: 'scripts', path: 'scripts', children: [{ name: 'weekly_report.py', path: 'scripts/weekly_report.py' }] },
   { name: 'config', path: 'config', children: [{ name: 'system.yaml', path: 'config/system.yaml' }] },
-  { name: 'logs', path: 'logs', children: [{ name: 'xp.log', path: 'logs/xp.log' }] },
+  { name: 'logs', path: 'logs', children: [{ name: 'activity.log', path: 'logs/activity.log' }] },
   { name: 'Cargo.toml', path: 'Cargo.toml' },
   { name: 'README.md', path: 'README.md' },
 ]

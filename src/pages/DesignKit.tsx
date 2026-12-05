@@ -45,7 +45,7 @@ export function DesignKit() {
 
         <GlassCard title="Numbers" meta="ticker + delta" padding="lg">
           <div className="flex items-end justify-between gap-4">
-            <StatNumber label="// XP" value={n} accent size="xl" />
+            <StatNumber label="// MINUTES" value={n} accent size="xl" />
             <div className="flex gap-2">
               <Button size="sm" onClick={() => setN((v) => v + 45)}>+45</Button>
               <Button size="sm" onClick={() => setN((v) => v + 250)}>+250</Button>
@@ -61,7 +61,7 @@ export function DesignKit() {
           <pre className="mt-4 overflow-x-auto rounded-2xl border border-white/[0.06] bg-surface-1/80 p-4 font-mono text-[13px] leading-relaxed text-text/90">
             <span className="text-muted">$</span> log workout 45 <span className="text-accent">--ship</span>
             {'\n'}
-            <span className="text-muted">✓</span> Deployed: workout +45xp
+            <span className="text-muted">✓</span> Logged: workout 45 min
           </pre>
         </GlassCard>
 

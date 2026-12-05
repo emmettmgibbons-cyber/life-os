@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { Command, Moon, Search, Settings2, Sun, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useActions } from '../lib/actions'
-import { DAILY_TARGET_XP, useStore } from '../lib/store'
+import { useStore } from '../lib/store'
 import { formatClock, sessionId } from '../lib/time'
 import { useUI } from '../lib/ui'
 import { cn } from '../lib/cn'
@@ -28,12 +28,12 @@ function Clock() {
   )
 }
 
-/** Battery-style meter filled by today's XP. */
-function Energy({ xp }: { xp: number }) {
-  const pct = Math.min(100, Math.round((xp / DAILY_TARGET_XP) * 100))
+/** Battery-style meter: today's minutes against the daily share of the monthly goal. */
+function Energy({ minutes, goal }: { minutes: number; goal: number }) {
+  const pct = Math.min(100, Math.round((minutes / Math.max(1, goal)) * 100))
   return (
-    <div className="flex items-center gap-1.5" title={`Daily energy: ${xp}/${DAILY_TARGET_XP} XP`}>
-      <span className="label hidden !text-[9.5px] lg:inline">ENERGY</span>
+    <div className="flex items-center gap-1.5" title={`Today: ${minutes} of ${goal} min (daily share of your monthly goal)`}>
+      <span className="label hidden !text-[9.5px] lg:inline">TODAY</span>
       <span className="flex items-center">
         <span className="relative h-[11px] w-[22px] rounded-[3px] border border-white/30 p-[1.5px]">
           <motion.span
@@ -82,7 +82,7 @@ function BarButton({ label, onClick, children, className }: { label: string; onC
 }
 
 export function TopBar() {
-  const { todayXp, weekMinutes, settings } = useStore()
+  const { todayMinutes, weekMinutes, settings } = useStore()
   const actions = useActions()
   const { openPalette, navigate } = useUI()
 
@@ -111,7 +111,7 @@ export function TopBar() {
       {/* right: system tray */}
       <div className="ml-auto flex items-center gap-3 sm:gap-4">
         <Grind minutes={weekMinutes} />
-        <Energy xp={todayXp} />
+        <Energy minutes={todayMinutes} goal={Math.round((settings.monthlyGoalHours * 60) / 30)} />
         <span className="flex items-center gap-1.5" title="Online">
           <span className="blink size-1.5 rounded-full bg-accent shadow-[0_0_6px_rgb(var(--accent-rgb)/0.9)]" />
           <span className="label hidden !text-[9.5px] !text-text/80 sm:inline">ONLINE</span>

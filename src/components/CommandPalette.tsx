@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { CornerDownLeft, Moon, Settings2, Plus, Search, Terminal, Trash2, UserRound, Volume2, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fmtAmount, matchType, parseLog, useActions } from '../lib/actions'
-import { SKILL_LABEL } from '../lib/progress'
 import { cn } from '../lib/cn'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
@@ -55,7 +54,7 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
         id: 'log',
         group: 'Commit',
         label: `Log ${t?.label ?? parsed.type} · ${fmtAmount(parsed.amount, unit)}${parsed.note ? ` · “${parsed.note}”` : ''}`,
-        hint: t ? `+${Math.round(parsed.amount * t.xpPerUnit)}xp · ${SKILL_LABEL[t.skill]}` : 'new type',
+        hint: t ? t.unit : 'new type',
         icon: Plus,
         run: () => actions.log({ type: parsed.type, amount: parsed.amount, note: parsed.note }),
       })
@@ -79,7 +78,7 @@ function PaletteBody({ prefill, onClose }: Pick<Props, 'prefill' | 'onClose'>) {
         keywords: n.id,
         run: () => navigate(n.id),
       })),
-      { id: 'go-settings', group: 'Navigate', label: 'Open settings', icon: Settings2, keywords: 'xp rules rates types export import', run: () => navigate('settings') },
+      { id: 'go-settings', group: 'Navigate', label: 'Open settings', icon: Settings2, keywords: 'activity types units goal export import', run: () => navigate('settings') },
       { id: 'go-kit', group: 'Navigate', label: 'Open design kit', icon: Terminal, keywords: 'components system ui', run: () => navigate('kit') },
     ]
     const sys: Item[] = [

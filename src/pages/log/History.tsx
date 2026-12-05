@@ -1,14 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Pencil, Search, Target, Trash2, X } from 'lucide-react'
+import { Check, Pencil, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button, GlassCard } from '../../components'
-import { fmtAmount, useActions } from '../../lib/actions'
+import { fmtAmount, fmtTotals, useActions } from '../../lib/actions'
 import { cn } from '../../lib/cn'
 import { UNIT_SHORT, type Item } from '../../lib/engine'
-import { fmtX, SKILL_LABEL } from '../../lib/progress'
 import { useStore, VERSION_PREFIX } from '../../lib/store'
 import { addDays, dayKey, formatClock, fromKey } from '../../lib/time'
-import { SKILL_ICON } from '../dashboard/skillIcons'
+import { typeIcon } from '../../lib/typeMeta'
 import { EmptyState } from '../shared'
 import { fieldSm, selectCls, toAmount } from './fields'
 
@@ -84,42 +83,33 @@ function EditRow({ item, onDone }: { item: Item; onDone: () => void }) {
 
 function Row({ item, editing, onEdit }: { item: Item; editing: boolean; onEdit: (v: boolean) => void }) {
   const actions = useActions()
-  const Icon = item.quest ? Target : SKILL_ICON[item.skill]
+  const Icon = typeIcon(item.type)
   return (
     <motion.li layout="position" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}>
       <div className={cn('group/row flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors', editing ? 'bg-white/[0.04]' : 'hover:bg-white/[0.03]')}>
-        <span className={cn('grid size-9 shrink-0 place-items-center rounded-full border', item.quest ? 'border-accent/35 bg-accent/10 text-accent' : 'border-white/[0.08] bg-surface-3 text-text/80')}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/[0.08] bg-surface-3 text-text/80">
           <Icon className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13.5px] text-text">
-            {item.quest ? (
-              <>
-                Quest <span className="text-muted">· {item.quest.title}</span>
-              </>
-            ) : (
-              <>
-                {item.label} <span className="font-mono text-[12px] text-text/60">{fmtAmount(item.amount, item.unit)}</span>
-                {item.note && <span className="text-muted"> · {item.note}</span>}
-              </>
-            )}
+            {item.label}
+            {item.note && <span className="text-muted"> · {item.note}</span>}
           </span>
           <span className="block truncate font-mono text-[10.5px] text-muted/80">
-            {item.hash} · {SKILL_LABEL[item.skill]} · {formatClock(new Date(item.ts), false)}
+            {item.hash} · {formatClock(new Date(item.ts), false)}
             <span className="hidden sm:inline"> · {VERSION_PREFIX}{item.build}</span>
           </span>
         </span>
         <span className="text-right">
-          <span className="block font-mono text-[13px] font-medium text-accent">+{item.xp}</span>
-          {item.mult > 1 && <span className="block font-mono text-[10px] text-muted">{fmtX(item.mult)}</span>}
+          <span className="block whitespace-nowrap font-mono text-[13px] font-medium text-text">{fmtAmount(item.amount, item.unit)}</span>
         </span>
         <span className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100">
-          {!item.quest && (
+          {(
             <button type="button" aria-label="Edit" onClick={() => onEdit(!editing)} className={cn('grid size-8 place-items-center rounded-lg transition-colors hover:bg-white/[0.06] hover:text-text', editing ? 'text-accent' : 'text-muted')}>
               <Pencil className="size-3.5" />
             </button>
           )}
-          {!item.synthetic && <button type="button" aria-label="Delete" onClick={() => actions.remove(item)} className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-white/[0.06] hover:text-text">
+          {<button type="button" aria-label="Delete" onClick={() => actions.remove(item)} className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-white/[0.06] hover:text-text">
             <Trash2 className="size-3.5" />
           </button>}
         </span>
@@ -138,16 +128,16 @@ export function History({ className }: { className?: string }) {
   const [editing, setEditing] = useState<string | null>(null)
 
   const used = useMemo(() => {
-    const ids = new Set(s.items.map((i) => (i.quest ? 'quest' : i.type)))
-    return [...s.rules.types.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, label: t.label })), ...(ids.has('quest') ? [{ id: 'quest', label: 'Quests' }] : [])]
+    const ids = new Set(s.items.map((i) => i.type))
+    return s.rules.types.filter((t) => ids.has(t.id)).map((t) => ({ id: t.id, label: t.label }))
   }, [s.items, s.rules.types])
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return s.items.filter((i) => {
-      if (filter !== 'all' && (i.quest ? 'quest' : i.type) !== filter) return false
+      if (filter !== 'all' && i.type !== filter) return false
       if (!needle) return true
-      return `${i.label} ${i.note ?? ''} ${i.quest?.title ?? ''} ${i.hash} ${SKILL_LABEL[i.skill]}`.toLowerCase().includes(needle)
+      return `${i.label} ${i.note ?? ''} ${i.hash}`.toLowerCase().includes(needle)
     })
   }, [s.items, q, filter])
 
@@ -157,14 +147,13 @@ export function History({ className }: { className?: string }) {
     for (const i of shown) m.set(i.date, [...(m.get(i.date) ?? []), i])
     return [...m.entries()]
   }, [shown])
-  const filteredXp = filtered.reduce((a, i) => a + i.xp, 0)
 
   return (
     <GlassCard
       title="History"
       meta={
         <span className="font-mono text-[11.5px] text-muted">
-          {filtered.length} commits · <span className="text-accent">{filteredXp.toLocaleString('en-US')}xp</span>
+          {filtered.length} entries · <span className="text-text">{fmtTotals(filtered)}</span>
         </span>
       }
       padding="lg"
@@ -212,7 +201,7 @@ export function History({ className }: { className?: string }) {
                 <p className="label flex justify-between border-b border-white/[0.05] px-2 pb-1.5">
                   <span>{dayTitle(day, today)}</span>
                   <span>
-                    {allDay.length} · <span className="text-accent">+{allDay.reduce((a, e) => a + e.xp, 0)}xp</span>
+                    {allDay.length} · <span className="text-text/80">{fmtTotals(allDay)}</span>
                   </span>
                 </p>
                 <ul className="mt-1 flex flex-col">

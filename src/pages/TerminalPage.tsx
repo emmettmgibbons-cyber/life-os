@@ -33,10 +33,10 @@ function SystemCard() {
   const s = useStore()
   const cpu = useFakeSeries(24, 14)
   const mem = useFakeSeries(46, 4, 40, 30, 80)
-  const xp14 = useMemo(() => {
+  const min14 = useMemo(() => {
     const today = dayKey(Date.now())
     const by = new Map<string, number>()
-    for (const i of s.items) by.set(i.date, (by.get(i.date) ?? 0) + i.xp)
+    for (const i of s.items) if (i.unit === 'minutes') by.set(i.date, (by.get(i.date) ?? 0) + i.amount)
     return Array.from({ length: 14 }, (_, k) => by.get(addDays(today, k - 13)) ?? 0)
   }, [s.items])
 
@@ -45,7 +45,7 @@ function SystemCard() {
       <div className="grid grid-cols-3 gap-4">
         <Sparkline label="cpu" data={cpu} value={`${Math.round(cpu.at(-1)!)}%`} />
         <Sparkline label="mem" data={mem} value={`${((mem.at(-1)! / 100) * 8).toFixed(2)}G`} />
-        <Sparkline label="xp · 14d" data={xp14} max={Math.max(50, ...xp14)} value={`+${xp14.at(-1)}`} />
+        <Sparkline label="min · 14d" data={min14} max={Math.max(60, ...min14)} value={`${min14.at(-1)}m`} />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-white/[0.06] pt-3 font-mono text-[11.5px] text-muted sm:grid-cols-4">
         <span>
@@ -57,7 +57,7 @@ function SystemCard() {
           streak <span className="text-accent">{s.streak}d</span>
         </span>
         <span>
-          lvl <span className="text-text">{s.player.level}</span>
+          week <span className="text-text">{Math.floor(s.weekMinutes / 60)}h{String(s.weekMinutes % 60).padStart(2, '0')}</span>
         </span>
         <span>
           entries <span className="text-text">{s.entries.length}</span>
@@ -78,7 +78,7 @@ export function TerminalPage() {
       <PageHeader
         eyebrow="TERMINAL"
         title="Dev env."
-        sub="Mostly for show. The shell at the bottom is real: try stats, log workout 45, level, quests."
+        sub="Mostly for show. The shell at the bottom is real: try stats, log workout 45, week, types."
         actions={
           <>
             <Switch icon={MonitorDot} label="CRT" on={crt} onChange={() => setCrt(!crt)} />
@@ -89,7 +89,7 @@ export function TerminalPage() {
 
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <SystemCard />
-        <GlassCard title="Activity" meta={<span className="label !text-[9.5px]">real data · xp per day</span>} padding="lg" tilt={1} className="min-w-0 lg:col-span-7">
+        <GlassCard title="Activity" meta={<span className="label !text-[9.5px]">real data · entries per day</span>} padding="lg" tilt={1} className="min-w-0 lg:col-span-7">
           <Heatmap items={s.items} />
         </GlassCard>
       </section>

@@ -3,11 +3,9 @@ import { useState } from 'react'
 import { Button } from '../../components'
 import { matchType } from '../../lib/actions'
 import { cn } from '../../lib/cn'
-import { UNIT_ONE, UNITS, type ActivityType, type Unit } from '../../lib/engine'
-import { inferSkill, SKILL_IDS, SKILL_LABEL, type Skill } from '../../lib/progress'
+import { UNITS, type ActivityType, type Unit } from '../../lib/engine'
 import { useStore } from '../../lib/store'
 import { useToast } from '../../lib/toast'
-import { SKILL_ICON } from '../dashboard/skillIcons'
 
 export const field =
   'h-11 w-full min-w-0 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 font-mono text-sm text-text placeholder:text-muted/60 transition-colors focus:border-accent/40 focus:bg-white/[0.05] focus:outline-none'
@@ -47,34 +45,20 @@ export function Pills<T extends string>({ value, options, onChange, render }: { 
   )
 }
 
-export const SkillLabel = ({ skill }: { skill: Skill }) => {
-  const Icon = SKILL_ICON[skill]
-  return (
-    <>
-      <Icon className="size-3.5" />
-      {SKILL_LABEL[skill]}
-    </>
-  )
-}
-
 /** Inline form to add a custom activity type. */
 export function TypeCreator({ onCreated, onCancel, initialName = '' }: { onCreated: (t: ActivityType) => void; onCancel?: () => void; initialName?: string }) {
   const store = useStore()
   const toast = useToast()
   const [name, setName] = useState(initialName)
   const [unit, setUnit] = useState<Unit>('minutes')
-  const [rate, setRate] = useState('1')
-  const [skill, setSkill] = useState<Skill>(() => inferSkill(initialName))
-  const [touchedSkill, setTouchedSkill] = useState(false)
 
   const clash = name.trim() ? matchType(store.rules.types, name) : undefined
-  const r = Number(rate)
-  const valid = name.trim().length > 0 && !clash && r > 0 && r <= 100
+  const valid = name.trim().length > 0 && !clash
 
   const create = () => {
     if (!valid) return
-    const t = store.createType(name.trim().slice(0, 24), { unit, xpPerUnit: Math.round(r * 100) / 100, skill })
-    toast(`✓ New type: ${t.label}`, `${t.xpPerUnit} xp/${UNIT_ONE[t.unit]} · ${SKILL_LABEL[t.skill]}`)
+    const t = store.createType(name.trim().slice(0, 24), { unit })
+    toast(`✓ New type: ${t.label}`, `tracked in ${t.unit}`)
     onCreated(t)
   }
 
@@ -97,35 +81,17 @@ export function TypeCreator({ onCreated, onCancel, initialName = '' }: { onCreat
           </button>
         )}
       </div>
-      <div className="grid grid-cols-[1fr_auto] gap-2">
-        <input
-          autoFocus
-          className={fieldSm}
-          value={name}
-          maxLength={24}
-          placeholder="e.g. Meditation"
-          onChange={(e) => {
-            setName(e.target.value)
-            if (!touchedSkill) setSkill(inferSkill(e.target.value))
-          }}
-          aria-label="Type name"
-        />
-        <label className="flex items-center gap-1.5 font-mono text-[12px] text-muted">
-          <span className="w-14"><input className={cn(fieldSm, 'text-right')} value={rate} inputMode="decimal" onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ''))} aria-label="XP per unit" /></span>
-          xp/{UNIT_ONE[unit]}
-        </label>
-      </div>
+      <input
+        autoFocus
+        className={fieldSm}
+        value={name}
+        maxLength={24}
+        placeholder="e.g. Meditation"
+        onChange={(e) => setName(e.target.value)}
+        aria-label="Type name"
+      />
       {clash && <p className="-mt-1 font-mono text-[11px] text-muted">“{clash.label}” already exists.</p>}
       <Pills value={unit} options={UNITS} onChange={setUnit} />
-      <Pills
-        value={skill}
-        options={SKILL_IDS}
-        onChange={(s) => {
-          setSkill(s)
-          setTouchedSkill(true)
-        }}
-        render={(s) => <SkillLabel skill={s} />}
-      />
       <Button variant="glass" size="sm" icon={<Check />} disabled={!valid} onClick={create} className="self-start">
         Add type
       </Button>

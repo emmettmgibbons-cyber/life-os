@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { fmtAmount, matchType, parseLog, useActions } from '../../lib/actions'
+import { fmtAmount, fmtTotals, matchType, parseLog, useActions } from '../../lib/actions'
 import { cn } from '../../lib/cn'
-import { UNIT_SHORT } from '../../lib/engine'
-import { fmtX, multiplierFor, rankFor, SKILL_LABEL, xpForLevel } from '../../lib/progress'
+import { inRange, periodRange, totalsOf, UNIT_SHORT } from '../../lib/engine'
 import { useStore, VERSION_PREFIX } from '../../lib/store'
 import { formatDuration } from '../../lib/time'
 import { FILES, TREE, type TreeNode } from './files'
@@ -12,7 +11,7 @@ type Kind = 'in' | 'out' | 'ok' | 'err' | 'dim' | 'acc'
 type Line = { id: number; kind: Kind; text: string; prompt?: string }
 type Out = [Kind, string]
 
-const COMMANDS = ['help', 'stats', 'log', 'level', 'quests', 'clear', 'history', 'whoami', 'date', 'uptime', 'ls', 'cat', 'pwd', 'echo', 'neofetch']
+const COMMANDS = ['help', 'stats', 'log', 'week', 'types', 'clear', 'history', 'whoami', 'date', 'uptime', 'ls', 'cat', 'pwd', 'echo', 'neofetch']
 const pad = (s: string, n: number) => (s.length >= n ? s : s + ' '.repeat(n - s.length))
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7)
 
@@ -49,7 +48,7 @@ function fake(cmd: string, args: string[], raw: string): Out[] {
       const sub = args[0] ?? 'status'
       if (sub === 'status') return [['out', 'On branch main'], ['out', "Your branch is up to date with 'origin/main'."], ['dim', ''], ['ok', 'nothing to commit, working tree clean']]
       if (sub === 'push') return [['dim', 'Enumerating objects: 12, done.'], ['dim', `Writing objects: 100% (7/7), ${(h % 40) / 10 + 1.2} KiB | ${(h % 9) + 1}.2 MiB/s, done.`], ['out', `To github.com:life-os/core.git`], ['ok', `   ${(h % 0xfffffff).toString(16).slice(0, 7)}..${(h * 7 % 0xfffffff).toString(16).slice(0, 7)}  main -> main`]]
-      if (sub === 'log') return [['acc', `commit ${(h * 2654435761 >>> 0).toString(16)}${(h * 97 >>> 0).toString(16)}`], ['out', 'Author: you <you@life-os>'], ['dim', ''], ['out', '    ship daily quests + level-up overlay']]
+      if (sub === 'log') return [['acc', `commit ${(h * 2654435761 >>> 0).toString(16)}${(h * 97 >>> 0).toString(16)}`], ['out', 'Author: you <you@life-os>'], ['dim', ''], ['out', '    dashboard: overview, goal, quick log']]
       return [['dim', `git: '${sub}' completed in ${ms}ms`]]
     }
     case 'npm':
@@ -131,11 +130,11 @@ export function Console({ className }: { className?: string }) {
         return stream(
           [
             ['acc', 'commands'],
-            ['out', '  stats                  overview: xp, streak, skills, quests'],
+            ['out', '  stats                  totals, streak, this month vs goal'],
             ['out', '  log <type> <amount>    commit an activity, e.g. log workout 45'],
             ['out', '                         units optional: log reading 20 pages'],
-            ['out', '  level                  level progress and next rank'],
-            ['out', '  quests                 today’s daily quests'],
+            ['out', '  week                   time per day, last 7 days'],
+            ['out', '  types                  activity types and their totals'],
             ['out', '  clear                  clear the screen (or Ctrl+L)'],
             ['dim', '  also: history whoami date uptime ls cat pwd echo neofetch'],
             ['dim', '  ↑/↓ history · Tab completes'],
@@ -146,44 +145,55 @@ export function Console({ className }: { className?: string }) {
       case 'cls':
         return setLines([])
       case 'stats': {
-        const m = multiplierFor(st.streak)
-        const badges = st.achievements.filter((a) => a.earned).length
+        const mr = periodRange('month')
+        const month = inRange(st.items, mr.from, mr.to)
+        const mm = totalsOf(month).minutes
+        const goal = st.settings.monthlyGoalHours * 60
         return stream(
           [
-            ['acc', `${pad('player', 10)}${st.settings.name} · lvl ${st.player.level} ${rankFor(st.player.level).title}`],
-            ['out', `${pad('xp', 10)}${st.totalXp.toLocaleString('en-US')} total · +${st.todayXp} today`],
-            ['out', `${pad('streak', 10)}${st.streak}d (best ${st.bestStreak}d)${st.rules.streakMultiplier ? ` · ${fmtX(m.x)}` : ''}`],
+            ['acc', `${pad('user', 10)}${st.settings.name} · ${st.entries.length} entries`],
+            ['out', `${pad('today', 10)}${st.todayItems.length ? fmtTotals(st.todayItems) : 'nothing yet'}`],
             ['out', `${pad('week', 10)}${formatDuration(st.weekMinutes)} logged`],
-            ['out', `${pad('skills', 10)}${st.skills.map((x) => `${SKILL_LABEL[x.id].toLowerCase()} ${x.level}`).join(' · ')}`],
-            ['out', `${pad('quests', 10)}${st.todayQuests.filter((q) => q.done).length}/${st.todayQuests.length} today · ${st.questsDone} cleared all-time`],
-            ['out', `${pad('badges', 10)}${badges}/${st.achievements.length}`],
-            ['dim', `${pad('entries', 10)}${st.entries.length} · build ${VERSION_PREFIX}${st.build}`],
+            ['out', `${pad('month', 10)}${formatDuration(mm)} / ${st.settings.monthlyGoalHours}h ${bar(mm / Math.max(1, goal), 16)} ${Math.round((mm / Math.max(1, goal)) * 100)}%`],
+            ['out', `${pad('all-time', 10)}${fmtTotals(st.items)}`],
+            ['out', `${pad('streak', 10)}${st.streak}d · ${st.totals.activeDays} active days`],
+            ['dim', `${pad('build', 10)}${VERSION_PREFIX}${st.build}`],
           ],
           18,
         )
       }
-      case 'level': {
-        const rank = rankFor(st.player.level)
-        const out: Out[] = [
-          ['acc', `LEVEL ${st.player.level} · ${rank.title}`],
-          ['out', `${bar(st.player.into / st.player.need)} ${Math.round((st.player.into / st.player.need) * 100)}%  ${st.player.into.toLocaleString('en-US')}/${st.player.need.toLocaleString('en-US')} xp`],
-        ]
-        if (rank.next) out.push(['dim', `next rank: ${rank.next.title} at lvl ${rank.next.from} (${(xpForLevel(rank.next.from) - st.totalXp).toLocaleString('en-US')} xp to go)`])
-        else out.push(['dim', 'top rank reached. legend.'])
-        return stream(out, 18)
+      case 'week': {
+        const rows: Out[] = []
+        const today = new Date()
+        let max = 60
+        const days = Array.from({ length: 7 }, (_, k) => {
+          const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + k)
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+          const m = totalsOf(inRange(st.items, key, key)).minutes
+          max = Math.max(max, m)
+          return { label: d.toLocaleDateString('en-US', { weekday: 'short' }).toLowerCase(), m }
+        })
+        for (const d of days) rows.push([d.m ? 'out' : 'dim', `${pad(d.label, 5)}${bar(d.m / max, 20)} ${formatDuration(d.m)}`])
+        return stream([['acc', 'last 7 days'], ...rows], 18)
       }
-      case 'quests': {
-        if (!st.todayQuests.length) return add('dim', 'no quests generated yet')
-        const w = Math.max(...st.todayQuests.map((q) => q.title.length)) + 2
+      case 'types': {
+        const w = Math.max(...st.rules.types.map((t) => t.id.length)) + 2
         return stream(
           [
-            ['acc', `daily quests · ${st.todayQuests.filter((q) => q.done).length}/${st.todayQuests.length} complete`],
-            ...st.todayQuests.map((q): Out => [q.done ? 'ok' : 'out', `${q.done ? '[x]' : '[ ]'} ${pad(q.title, w)}${pad(`${Math.min(q.progress, q.target)}/${q.target} ${UNIT_SHORT[q.unit]}`, 14)}+${q.bonus}xp`]),
-            ['dim', st.todayQuests.every((q) => q.done) ? 'all clear. bonus banked.' : `tip: log ${st.todayQuests.find((q) => !q.done)!.type} ${Math.max(1, st.todayQuests.find((q) => !q.done)!.target - st.todayQuests.find((q) => !q.done)!.progress)}`],
+            ['acc', `${st.rules.types.length} activity types`],
+            ...st.rules.types.map((t): Out => {
+              const its = st.items.filter((i) => i.type === t.id)
+              return ['out', `${pad(t.id, w)}${pad(UNIT_SHORT[t.unit], 8)}${pad(String(its.length), 5)}${its.length ? fmtTotals(its) : '-'}`]
+            }),
           ],
           18,
         )
       }
+      case 'level':
+      case 'xp':
+      case 'quests':
+      case 'achievements':
+        return stream([['err', `${cmd}: deprecated · gamification removed in v1.4`], ['dim', 'try: stats, week, types']], 0)
       case 'log': {
         const p = parseLog(line)
         if (!p) return stream([['err', 'usage: log <type> <amount> [unit] [note]'], ['dim', `types: ${st.rules.types.map((t) => t.id).join(', ')}`]], 0)
@@ -191,8 +201,8 @@ export function Console({ className }: { className?: string }) {
         const item = actions.log({ type: p.type, amount: p.amount, note: p.note })
         return stream(
           [
-            ['dim', `> ${known ? `${known.id}: ${known.xpPerUnit}xp/${UNIT_SHORT[known.unit]}` : `new type '${p.type}' registered`} · writing logs/${item.type}.log`],
-            ['ok', `✓ committed ${item.hash} · ${item.label} ${fmtAmount(item.amount, item.unit)} · +${item.xp}xp${item.mult > 1 ? ` (${fmtX(item.mult)})` : ''}`],
+            ['dim', `> ${known ? `${known.id} (${known.unit})` : `new type '${p.type}' registered`} · writing logs/${item.type}.log`],
+            ['ok', `✓ committed ${item.hash} · ${item.label} ${fmtAmount(item.amount, item.unit)}`],
             ['dim', `build ${VERSION_PREFIX}${item.build}`],
           ],
           40,
@@ -201,7 +211,7 @@ export function Console({ className }: { className?: string }) {
       case 'history':
         return stream(hist.length ? hist.map((h, i): Out => ['out', `${String(i + 1).padStart(4)}  ${h}`]) : [['dim', 'no history yet']], 0)
       case 'whoami':
-        return add('out', `${st.settings.name} · ${rankFor(st.player.level).title} · uid 1000`)
+        return add('out', `${st.settings.name} · operator · uid 1000`)
       case 'date':
         return add('out', new Date().toString())
       case 'uptime':
@@ -226,8 +236,8 @@ export function Console({ className }: { className?: string }) {
             ['acc', `  █ ◉ ◉ █   ───────────────`],
             ['acc', `  █  ▀  █   OS: life-os ${VERSION_PREFIX}${st.build}`],
             ['acc', `   ▀▀▀▀▀    Uptime: ${fmtUptime(Date.now() - SESSION_START)}`],
-            ['out', `            Level: ${st.player.level} (${rankFor(st.player.level).title})`],
-            ['out', `            Streak: ${st.streak}d · XP: ${st.totalXp.toLocaleString('en-US')}`],
+            ['out', `            Entries: ${st.entries.length} · Streak: ${st.streak}d`],
+            ['out', `            Logged: ${fmtTotals(st.items)}`],
             ['out', `            Shell: zsh 5.9 · Theme: ${st.settings.nightShift ? 'night-shift' : 'midnight'}`],
           ],
           25,

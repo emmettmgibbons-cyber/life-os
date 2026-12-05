@@ -1,17 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Minus, Plus, Rocket } from 'lucide-react'
+import { Minus, Plus, Rocket } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button, GlassCard, Ticker } from '../../components'
 import { useActions } from '../../lib/actions'
 import { cn } from '../../lib/cn'
-import { derive, UNIT_ONE, UNIT_SHORT, type Entry } from '../../lib/engine'
-import { fmtX, SKILL_LABEL } from '../../lib/progress'
+import { UNIT_SHORT } from '../../lib/engine'
+import { typeIcon } from '../../lib/typeMeta'
 import { useStore, VERSION_PREFIX } from '../../lib/store'
-import { addDays, dayKey } from '../../lib/time'
-import { SKILL_ICON } from '../dashboard/skillIcons'
+import { addDays, dayKey, formatDuration, fromKey } from '../../lib/time'
 import { field, PRESETS, toAmount, TypeCreator } from './fields'
-
-const PREVIEW_ID = '__preview__'
 
 export function EntryForm({ className }: { className?: string }) {
   const s = useStore()
@@ -27,16 +24,12 @@ export function EntryForm({ className }: { className?: string }) {
   const n = toAmount(amount)
   const valid = n > 0 && date <= today && /^\d{4}-\d{2}-\d{2}$/.test(date)
 
-  // exact preview: run the engine with the entry added (streak multiplier for that date included)
+  // what that day will look like once this is logged
   const preview = useMemo(() => {
-    if (!valid) return null
-    const ghost: Entry = { id: PREVIEW_ID, hash: '', type: typeId, amount: n, date, ts: Date.now(), build: 0 }
-    const after = derive([ghost, ...s.entries], s.rules)
-    const item = after.items.find((i) => i.id === PREVIEW_ID)!
-    const before = s.skills.find((x) => x.id === item.skill)!
-    const skillAfter = after.skills.find((x) => x.id === item.skill)!
-    return { item, levelUp: after.player.level > s.player.level ? after.player.level : null, skillUp: skillAfter.level > before.level ? skillAfter.level : null }
-  }, [valid, typeId, n, date, s.entries, s.rules, s.skills, s.player.level])
+    const same = s.items.filter((i) => i.date === date && i.type === typeId)
+    const before = same.reduce((a, i) => a + i.amount, 0)
+    return { before, after: before + n, sessions: same.length + 1 }
+  }, [s.items, date, typeId, n])
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -49,7 +42,7 @@ export function EntryForm({ className }: { className?: string }) {
 
   const step = (d: number) => setAmount(String(Math.max(0, n + d)))
   const stepSize = type.unit === 'minutes' ? 5 : type.unit === 'pages' ? 5 : 10
-  const SkillIcon = SKILL_ICON[type.skill]
+  const TypeIcon = typeIcon(type.id)
 
   return (
     <GlassCard title="New commit" meta={<span className="label !text-[9.5px]">next {VERSION_PREFIX}{s.build + 1}</span>} padding="lg" tilt={1.5} className={className}>
@@ -60,7 +53,7 @@ export function EntryForm({ className }: { className?: string }) {
           <div className="grid grid-cols-2 gap-1.5">
             {s.rules.types.map((t) => {
               const on = t.id === typeId
-              const Icon = SKILL_ICON[t.skill]
+              const Icon = typeIcon(t.id)
               return (
                 <motion.button
                   key={t.id}
@@ -80,7 +73,7 @@ export function EntryForm({ className }: { className?: string }) {
                   <span className="min-w-0">
                     <span className={cn('block truncate text-[13px] font-medium', on ? 'text-text' : 'text-text/85')}>{t.label}</span>
                     <span className="block truncate font-mono text-[10.5px] text-muted">
-                      {t.xpPerUnit}xp/{UNIT_ONE[t.unit]} · {SKILL_LABEL[t.skill]}
+                      {t.unit}
                     </span>
                   </span>
                 </motion.button>
@@ -178,39 +171,25 @@ export function EntryForm({ className }: { className?: string }) {
           </label>
         </div>
 
-        {/* PREVIEW */}
+        {/* SUMMARY */}
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="label">// PREVIEW</span>
+            <span className="label">// SUMMARY</span>
             <span className="flex items-center gap-1.5 text-[12px] text-muted">
-              <SkillIcon className="size-3.5" /> {SKILL_LABEL[type.skill]}
+              <TypeIcon className="size-3.5" /> {type.label}
             </span>
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <Ticker value={preview?.item.xp ?? 0} format={(v) => `+${Math.round(v)}`} className={cn('font-mono text-4xl font-semibold tracking-tight', preview ? 'text-accent text-glow' : 'text-muted/50')} />
-            <span className="font-mono text-sm text-muted">xp</span>
+            <Ticker value={n} className={cn('font-mono text-4xl font-semibold tracking-tight', valid ? 'text-text' : 'text-muted/50')} />
+            <span className="font-mono text-sm text-muted">{UNIT_SHORT[type.unit]}</span>
           </div>
-          <p className="mt-2 flex flex-wrap items-center gap-x-1.5 font-mono text-[11.5px] text-muted">
-            <span className="text-text/80">{n || 0} {UNIT_SHORT[type.unit]}</span>×<span className="text-text/80">{type.xpPerUnit}xp</span>
-            {s.rules.streakMultiplier && (
-              <>
-                ×<span className={cn(preview && preview.item.mult > 1 ? 'text-accent' : 'text-text/80')}>{fmtX(preview?.item.mult ?? 1)}</span>
-                <span className="text-muted/70">streak</span>
-              </>
-            )}
-            <ArrowRight className="size-3" />
-            <span className="text-text/80">{SKILL_LABEL[type.skill]}</span>
+          <p className="mt-2 font-mono text-[11.5px] text-muted">
+            {date === today ? 'today' : fromKey(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} ·{' '}
+            <span className="text-text/80">
+              {type.unit === 'minutes' ? formatDuration(preview.after) : `${preview.after} ${UNIT_SHORT[type.unit]}`}
+            </span>{' '}
+            of {type.label.toLowerCase()} in {preview.sessions} session{preview.sessions === 1 ? '' : 's'}
           </p>
-          <AnimatePresence initial={false}>
-            {preview && (preview.levelUp || preview.skillUp) && (
-              <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden font-mono text-[11.5px] text-accent">
-                <span className="block pt-2">
-                  {preview.levelUp && `▲ level ${preview.levelUp}  `}
-                  {preview.skillUp && `▲ ${SKILL_LABEL[type.skill]} lv ${preview.skillUp}`}
-                </span>
-              </motion.p>
-            )}
-          </AnimatePresence>
         </div>
 
         <Button type="submit" variant="primary" size="lg" icon={<Rocket />} disabled={!valid}>

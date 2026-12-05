@@ -78,10 +78,10 @@ export function Heatmap({ items, className }: { items: Item[]; className?: strin
   const today = dayKey(Date.now())
 
   const { cols, byDay, thresholds, total, activeDays, months } = useMemo(() => {
-    const byDay = new Map<string, { xp: number; n: number }>()
+    const byDay = new Map<string, { m: number; n: number }>()
     for (const i of items) {
-      const d = byDay.get(i.date) ?? { xp: 0, n: 0 }
-      byDay.set(i.date, { xp: d.xp + i.xp, n: d.n + (i.quest ? 0 : 1) })
+      const d = byDay.get(i.date) ?? { m: 0, n: 0 }
+      byDay.set(i.date, { m: d.m + (i.unit === 'minutes' ? i.amount : 0), n: d.n + 1 })
     }
     // grid ends this week (Mon-start rows); first column starts WEEKS-1 weeks earlier
     const dow = (fromKey(today).getDay() + 6) % 7
@@ -95,7 +95,7 @@ export function Heatmap({ items, className }: { items: Item[]; className?: strin
       if (w === 0 || m !== fromKey(cols[w - 1][0]).getMonth()) months.push({ col: w, label: fromKey(col[0]).toLocaleDateString('en-US', { month: 'short' }) })
       cols.push(col)
     }
-    const vals = [...byDay.entries()].filter(([k]) => k >= start).map(([, v]) => v.xp).filter((v) => v > 0).sort((a, b) => a - b)
+    const vals = [...byDay.entries()].filter(([k]) => k >= start).map(([, v]) => v.n).filter((v) => v > 0).sort((a, b) => a - b)
     const q = (f: number) => vals[Math.min(vals.length - 1, Math.floor(vals.length * f))] ?? 0
     return {
       cols,
@@ -111,7 +111,7 @@ export function Heatmap({ items, className }: { items: Item[]; className?: strin
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [])
 
-  const level = (xp: number) => (xp <= 0 ? 0 : xp <= thresholds[0] ? 1 : xp <= thresholds[1] ? 2 : xp <= thresholds[2] ? 3 : 4)
+  const level = (v: number) => (v <= 0 ? 0 : v <= thresholds[0] ? 1 : v <= thresholds[1] ? 2 : v <= thresholds[2] ? 3 : 4)
   const LV = ['bg-white/[0.05]', 'bg-accent/25', 'bg-accent/45', 'bg-accent/70', 'bg-accent shadow-[0_0_6px_rgb(var(--accent-rgb)/0.6)]']
   const h = hover ? byDay.get(hover) : null
 
@@ -125,7 +125,7 @@ export function Heatmap({ items, className }: { items: Item[]; className?: strin
           {hover ? (
             <>
               {fromKey(hover).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} ·{' '}
-              <span className="text-accent">{h?.xp ?? 0}xp</span> · {h?.n ?? 0} commits
+              <span className="text-accent">{h?.n ?? 0} {(h?.n ?? 0) === 1 ? 'entry' : 'entries'}</span> · {h?.m ?? 0} min
             </>
           ) : (
             'hover a day'
@@ -153,7 +153,7 @@ export function Heatmap({ items, className }: { items: Item[]; className?: strin
               <div key={w} className="flex flex-col gap-[3px]">
                 {col.map((d) => {
                   const future = d > today
-                  const v = byDay.get(d)?.xp ?? 0
+                  const v = byDay.get(d)?.n ?? 0
                   return (
                     <span
                       key={d}
@@ -166,7 +166,7 @@ export function Heatmap({ items, className }: { items: Item[]; className?: strin
                         !future && 'hover:scale-[1.35] hover:ring-1 hover:ring-white/40',
                         d === today && 'ring-1 ring-accent/70',
                       )}
-                      aria-label={future ? undefined : `${d}: ${v}xp`}
+                      aria-label={future ? undefined : `${d}: ${v} entries`}
                     />
                   )
                 })}
@@ -195,7 +195,7 @@ export function MatrixRain({ on }: { on: boolean }) {
     const c = ref.current!
     const g = c.getContext('2d')!
     const F = 14
-    const glyphs = 'アイウエオカキクケコサシスセソ0123456789XP+=<>{}[]/\\$#'
+    const glyphs = 'アイウエオカキクケコサシスセソ0123456789+=<>{}[]/\\$#'
     let cols: number[] = []
     const size = () => {
       c.width = innerWidth

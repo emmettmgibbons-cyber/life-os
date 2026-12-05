@@ -1,4 +1,5 @@
 import { PageHeader } from '../components'
+import { fmtTotals } from '../lib/actions'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { EntryForm } from './log/EntryForm'
@@ -11,10 +12,10 @@ export function LogPage() {
     <div className="flex flex-col gap-5 sm:gap-6">
       <PageHeader
         eyebrow="LOG"
-        title="Commit log."
+        title="Activity log."
         sub={
           <>
-            {s.todayItems.length ? `${s.todayItems.length} shipped today · +${s.todayXp}xp.` : 'Nothing shipped today.'} XP rates live in{' '}
+            {s.todayItems.length ? `${s.todayItems.length} logged today · ${fmtTotals(s.todayItems)}.` : 'Nothing logged today.'} Manage activity types in{' '}
             <button type="button" onClick={() => navigate('settings')} className="text-text underline decoration-white/20 underline-offset-4 hover:decoration-accent">
               settings
             </button>

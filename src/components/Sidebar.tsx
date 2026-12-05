@@ -12,7 +12,6 @@ import {
   Search,
   Settings2,
   SquareTerminal,
-  Swords,
   Volume2,
   Wallet,
   type LucideIcon,
@@ -29,7 +28,6 @@ import { Toggle } from './ui'
 export const NAV: { id: Route; label: string; icon: LucideIcon }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'log', label: 'Log', icon: NotebookPen },
-  { id: 'quests', label: 'Quests', icon: Swords },
   { id: 'terminal', label: 'Terminal', icon: SquareTerminal },
   { id: 'portfolio', label: 'Portfolio', icon: Briefcase },
   { id: 'finances', label: 'Finances', icon: Wallet },
@@ -133,20 +131,13 @@ function Section({ wide, children }: { wide: boolean; children: string }) {
 }
 
 function Profile({ wide }: { wide: boolean }) {
-  const { settings, player, totalXp } = useStore()
-  const level = player.level
+  const { settings, entries, streak } = useStore()
   const actions = useActions()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(settings.name)
-  const pct = (player.into / player.need) * 100
-
   const avatar = (
-    <span
-      className="relative grid size-9 shrink-0 place-items-center rounded-full font-semibold text-text"
-      style={{ background: `conic-gradient(var(--color-accent) ${pct}%, rgba(255,255,255,0.08) 0)` }}
-      title={`Level ${level}`}
-    >
-      <span className="grid size-[30px] place-items-center rounded-full bg-surface-2 text-[13px]">{settings.name.slice(0, 1).toUpperCase()}</span>
+    <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-surface-3 text-[13px] font-semibold text-text" title={settings.name}>
+      {settings.name.slice(0, 1).toUpperCase()}
     </span>
   )
 
@@ -179,7 +170,7 @@ function Profile({ wide }: { wide: boolean }) {
           <p className="truncate text-[13px] font-medium text-text">{settings.name}</p>
         )}
         <p className="truncate font-mono text-[11px] text-muted">
-          lvl {level} · {totalXp.toLocaleString('en-US')} xp
+          {entries.length} entries · {streak}d streak
         </p>
       </div>
       {!editing && (

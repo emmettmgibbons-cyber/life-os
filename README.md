@@ -10,56 +10,48 @@ npm run dev
 
 ![Desktop](docs/screenshots/desktop.png)
 
-| Log | Settings |
+| Night Shift | Settings |
 | --- | --- |
-| ![Log](docs/screenshots/log.png) | ![Settings](docs/screenshots/settings.png) |
+| ![Night Shift](docs/screenshots/night-shift.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Using it
 
 - **⌘K / Ctrl+K** opens the command palette. Jump to any page, toggle Night Shift or sound, or log work:
   `log workout 45`, `log reading 20 pages ch 3`, `log sales 60 closed acme`. Format: `log <type> <amount> [unit] [note]`.
-  An unknown type becomes a new custom type (minutes, 1 XP/min, skill guessed from the name).
-- Every entry is a "commit": the build number bumps (`v1.3.N`) and a toast reports the XP, streak, level-ups and skill-ups.
-- **Top bar**: weekly grind hours (minute-based types), daily energy battery (today's XP / 240), live status and clock, sound and Night Shift toggles. On mobile a gear opens Settings.
+  An unknown type becomes a new custom type (tracked in minutes).
+- Every entry is a "commit": the build number bumps (`v1.4.N`) and a toast confirms it (plus "Streak extended" when it starts a new day).
+- **Top bar**: hours logged this week, a battery for today's minutes against the daily share of your monthly goal, live status and clock, sound and Night Shift toggles. On mobile a gear opens Settings.
+- **Dashboard**: a black take on a fintech / store-admin dashboard, all computed from your entries:
+  - **Header**: "Welcome back" with round action buttons: **Log**, one per activity type (opens the palette with `log <type>` ready), and **Command**. A dismissible notice strip shows below it when there is something to say.
+  - **My activity**: stacked cards, one per type, each with this month's total and the change vs last month. Click the stack or the dots to cycle.
+  - **Overview**: monthly time this year vs last year (two lines, Jan–Dec), filterable by type.
+  - **Monthly goal**: hours this month against your goal, drawn as a tick bar, with the daily pace needed.
+  - **Overview performance**: Total time, Sessions, Pages read, Active days for Day / Week / Month / Year, each with a change badge vs the previous period.
+  - **Quick log**: pick a type, type an amount, Log.
+  - **Total time**: thin bars, daily for 30 days or monthly for 12 months, with hover tooltips.
+  - **Advisor**: one dry suggestion based on what you have (and have not) logged this week.
+  - **Recent entries** (searchable table), **Last 7 days** bars, **Activity types** with entry counts, **Recent activities** timeline.
 - **Log page** (`#/log`):
-  - **New commit**: pick a type (or **+ Custom**), an amount in its unit (minutes, pages or reps) with presets and steppers, a date (today, yesterday or any past day) and an optional note. A live preview shows the exact XP: amount × rate × streak multiplier → skill, plus any level-up it would trigger.
-  - **History**: search, filter by type, grouped by day with day totals. Hover a row to **edit** (type, amount, date, note) or **delete** it; deletes can be undone from the toast.
-- **Settings** (`#/settings`):
-  - **XP rules**: rate and skill for every type, unit for custom types, add custom types, delete unused custom ones, reset built-ins to defaults.
-  - **Streak multiplier** on/off, the **level curve** table, profile name, and **export / import / wipe** of your data (JSON).
-- **Dashboard** (bento grid; every card reacts to hover and click), all computed from your entries:
-  - **Player**: level, rank title (Initiate → Operator → Specialist → Architect → Legend at levels 1/5/10/20/35), total XP, animated ring to the next level. Hover the ring for %, click the card for the rank ladder.
-  - **Streak**: flame counter and the XP multiplier (x1.1 at 3 days, x1.25 at 7, x1.5 at 30). Click for the tiers.
-  - **Skills**: Strength, Mind, Code, Persuasion, each with its own level on the same curve. Click a skill to filter the chart and feed.
-  - **Weekly XP** (Recharts): this week vs last week per day; hover for detail, click a day to filter the feed.
-  - **Today's quests**: 3 per day, generated from your activity types; they tick themselves when your logs hit the target. Click an open quest to log the rest.
-  - **Recent activity**: click a row for the breakdown and Revert.
-- **Sidebar**: labeled on wide screens, collapses to icons (« button); auto-collapses under 1024px.
-- **Terminal** (`#/terminal`): a cosmetic dev environment. A file tree, an editor that types real-looking TS/Rust/Go/Python on a loop (click a file or tab to switch), and a `tail -f` log that mixes system noise with your real commits, quests, streak and level. Fake CPU/MEM sparklines, a real 14-day XP sparkline, session uptime and a GitHub-style heatmap of the last year of XP. Toggles for CRT scanlines and matrix rain (both remembered).
-  - The shell is real: `stats`, `log <type> <amount> [unit] [note]`, `level`, `quests`, `clear`, `help`, plus `history`, `whoami`, `date`, `uptime`, `ls`, `cat <file>`, `pwd`, `echo`, `neofetch`. ↑/↓ history, Tab completion, Ctrl+L clears. Anything else gets a convincing fake response (`git`, `npm`, `docker`, `ping`, `sudo`…).
+  - **New commit**: pick a type (or **+ Custom**), an amount in its unit (minutes, pages or reps) with presets and steppers, a date and an optional note. A summary shows what today looks like with it.
+  - **History**: search, filter by type, grouped by day with day totals. Hover a row to **edit** or **delete** it; deletes can be undone from the toast.
+- **Settings** (`#/settings`): activity types (rename custom ones, change their unit, delete unused ones, add new), the **monthly goal** in hours, profile name, and **export / import / wipe** of your data (JSON).
+- **Sidebar**: labeled on wide screens, collapses to icons (« button); auto-collapses under 1024px; a bottom tab bar on mobile.
+- **Terminal** (`#/terminal`): a cosmetic dev environment. A file tree, an editor that types real-looking TS/Rust/Go/Python on a loop, and a `tail -f` log that mixes system noise with your real commits and streak. Fake CPU/MEM sparklines, a real 14-day minutes sparkline, session uptime and a GitHub-style heatmap of entries over the last year. Toggles for CRT scanlines and matrix rain.
+  - The shell is real: `stats`, `log <type> <amount> [unit] [note]`, `week`, `types`, `clear`, `help`, plus `history`, `whoami`, `date`, `uptime`, `ls`, `cat <file>`, `pwd`, `echo`, `neofetch`. ↑/↓ history, Tab completion, Ctrl+L clears. Anything else gets a convincing fake response.
 - **Design kit**: ⌘K → "Open design kit" (`#/kit`) shows every component.
 
-## Game layer
+## Data (`src/lib/engine.ts`)
 
-- **Streak**: any activity logged on a day keeps it alive. Multiplier tiers: x1.1 at 3 days, x1.25 at 7, x1.5 at 30 (toggle in Settings). Each entry earns the tier for the streak length on its own date.
-- **Daily quests** (`generateQuests`): every day 3 quests are picked from your activity types (types you used in the last 3 weeks are more likely). Each target sits a little above your usual daily amount for that type (defaults: 30 min / 20 pages / 50 reps). A quest completes automatically when that day's logs reach the target and adds its bonus XP; delete the entry and the bonus goes with it. Quests are generated once per day and stored.
-- **Achievements** (`src/lib/achievements.ts`): 15 badges on the **Quests** page (`#/quests`): First Commit, Hat Trick, Week Warrior, Unbreakable, Operator, Specialist, Side Quest, Full Clear, Questmaster, Iron Body, Big Brain, 10x Engineer, Closer, Bookworm, Deep Session. Locked badges are grayed out with a progress bar; unlocks toast and keep their date.
-- **Level up**: a full-screen glass overlay with a cyan light sweep, the level counting up, the new title (and "Promoted" on a rank change) and a short synthesized chime. Mute it with the speaker button in the overlay or the global sound toggle. Esc, click or "Back to work" closes it.
+| Type | Unit |
+| --- | --- |
+| Workout | minutes |
+| Reading | pages |
+| Coding | minutes |
+| Sales | minutes |
 
-## XP engine (`src/lib/engine.ts`)
-
-| Type | Unit | XP | Skill |
-| --- | --- | --- | --- |
-| Workout | minutes | 1 / min | Strength |
-| Reading | pages | 2 / page | Mind |
-| Coding | minutes | 1 / min | Code |
-| Sales | minutes | 1 / min | Persuasion |
-
-- Stored: `life-os:entries` (`{type, amount, note, date, ...}`), `life-os:rules` (types + streak toggle), `life-os:build`, `life-os:settings`.
-- **XP is never stored.** `derive(entries, rules)` recomputes everything (items with XP, totals, streak, levels, skills), so editing a rule or an entry updates your whole history consistently.
-- XP per entry = `round(amount × rate × multiplier)`, where the multiplier is the streak tier for the streak length ending on that entry's date.
-- **Level curve**: XP to go from level L to L+1 = `100 × L^1.5` (100, 283, 520, 800, 1,118 …). Level 5 needs 1,703 XP total, level 10 needs 11,106. Skills use the same curve.
-- Data from the old version is migrated once: generated sample data is dropped, anything you logged yourself is converted to entries.
+- Stored: `life-os:entries` (`{type, amount, note, date, ...}`), `life-os:rules` (activity types), `life-os:build`, `life-os:settings`.
+- Nothing derived is stored: `derive(entries, rules)` recomputes items, totals, streak and today/week figures, so editing an entry or a type updates everything consistently. `periodRange` and `pctChange` power the period comparisons on the dashboard.
+- Earlier versions had an XP / levels / quests layer. It is gone; old quest bonus entries are ignored and your real entries are kept.
 
 ## Design system
 
@@ -69,7 +61,7 @@ npm run dev
 | Surfaces | `#0d0d0f` `#161618` `#1f1f22` | darker | `bg-surface-1/2/3` |
 | Text | `#f2f2f2` | `#e2dccf` (warm) | `text-text` |
 | Secondary text | `#8a8a8f` | `#77726a` | `text-muted` |
-| Accent (XP, progress, active only) | `#22d3ee` | `#f5a524` | `text-accent` / `bg-accent` |
+| Accent (progress, active only) | `#22d3ee` | `#f5a524` | `text-accent` / `bg-accent` |
 
 Tailwind's default palette is disabled (`--color-*: initial`), so nothing outside these tokens sneaks in.
 For glows, use `rgb(var(--accent-rgb) / <alpha>)`; it follows Night Shift automatically. Never hard-code the cyan.
