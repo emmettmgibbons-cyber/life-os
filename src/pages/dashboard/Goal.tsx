@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, Plus, Target } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Ticker } from '../../components'
 import { fmtMinutes, useActions } from '../../lib/actions'
@@ -10,9 +10,9 @@ import { useUI } from '../../lib/ui'
 import { minutesOf, shortDay } from './data'
 import { Card, PillButton, TextLink } from './kit'
 
-const TICKS = 56
+const TICKS = 90
 
-/** Fintech spending-limit card: hours this month on a tick bar against the goal. */
+/** Fintech "monthly spending limit": big figure, date range, a full-width row of ticks, end labels. */
 export function GoalMeter({ className }: { className?: string }) {
   const s = useStore()
   const { navigate } = useUI()
@@ -29,26 +29,31 @@ export function GoalMeter({ className }: { className?: string }) {
   const filled = Math.round(Math.min(1, done / Math.max(1, goal)) * TICKS)
 
   return (
-    <Card title="Monthly goal" meta={<TextLink onClick={() => navigate('settings')}>Edit</TextLink>} className={className}>
+    <Card
+      title="Monthly goal"
+      meta={
+        <button type="button" onClick={() => navigate('settings')} aria-label="Edit monthly goal" className="grid size-9 place-items-center rounded-full border border-white/[0.1] text-muted transition-colors hover:bg-surface-3 hover:text-text">
+          <Target className="size-4" />
+        </button>
+      }
+      className={className}
+    >
       <p className="flex items-baseline gap-2">
         {done ? <Ticker value={done} format={(v) => fmtMinutes(Math.round(v))} className="text-[30px] font-semibold leading-none tracking-[-0.03em] tnum" /> : <span className="text-[30px] font-semibold leading-none text-text/40">—</span>}
-        <span className="text-[14px] text-muted">/ {s.settings.monthlyGoalHours}h</span>
+        <span className="text-[14px] text-muted">of {s.settings.monthlyGoalHours}h</span>
       </p>
-      <p className="mt-1.5 text-[12.5px] text-muted">
-        {shortDay(first)} – {shortDay(last)}
+      <p className="mt-2 text-[12.5px] text-muted">
+        From {shortDay(first)} to {shortDay(last)} {last.getFullYear()} · {done >= goal ? 'goal cleared' : `${daysLeft} days left, about ${fmtMinutes(pace)} a day`}
       </p>
-      <div className="mt-5 flex h-7 items-stretch justify-between" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={done} aria-label="Monthly goal progress">
+      <div className="mt-5 flex h-8 items-stretch gap-[3px]" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={done} aria-label="Monthly goal progress">
         {Array.from({ length: TICKS }, (_, i) => (
-          <span key={i} className={cn('w-[3px] rounded-full', i < filled ? 'bg-accent shadow-[0_0_6px_rgb(var(--accent-rgb)/0.45)]' : 'bg-white/[0.08]')} />
+          <span key={i} className={cn('min-w-px flex-1 rounded-full', i < filled ? 'bg-accent' : 'bg-white/[0.09]', i % 2 === 1 && 'max-sm:hidden')} />
         ))}
       </div>
-      <div className="mt-2.5 flex justify-between text-[12px] text-muted">
-        <span>Logged <span className="text-text tnum">{fmtMinutes(done)}</span></span>
-        <span>Goal <span className="text-text tnum">{s.settings.monthlyGoalHours}h</span></span>
+      <div className="mt-3 flex justify-between text-[12.5px] text-muted">
+        <span>Logged: <span className="text-text tnum">{fmtMinutes(done)}</span></span>
+        <span>Goal: <span className="text-text tnum">{s.settings.monthlyGoalHours}h</span></span>
       </div>
-      <p className="mt-3 border-t border-white/[0.06] pt-3 text-[12.5px] text-muted">
-        {done >= goal ? 'Goal cleared for this month.' : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left · about ${fmtMinutes(pace)} a day`}
-      </p>
     </Card>
   )
 }
@@ -68,7 +73,7 @@ export function QuickLog({ className }: { className?: string }) {
   return (
     <Card title="Quick log" meta={<TextLink onClick={() => navigate('log')}>Full form</TextLink>} className={className}>
       <div className="flex items-start gap-1">
-        <div ref={strip} className="flex min-w-0 flex-1 gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <div ref={strip} className="flex min-w-0 flex-1 gap-3 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
           <button type="button" onClick={() => navigate('settings')} className="flex w-12 shrink-0 flex-col items-center gap-1.5" aria-label="Add an activity type">
             <span className="grid size-11 place-items-center rounded-full border border-dashed border-white/20 text-muted transition-colors hover:border-white/40 hover:text-text"><Plus className="size-4" /></span>
             <span className="text-[11px] text-muted">Add</span>

@@ -51,7 +51,7 @@ export function Logo({ size = 20 }: { size?: number }) {
       style={{ width: size, height: size }}
       className="grid shrink-0 place-items-center rounded-md border border-white/10 bg-white/[0.04]"
     >
-      <span className="size-[50%] rounded-full border-2 border-accent shadow-[0_0_8px_rgb(var(--accent-rgb)/0.7)]" />
+      <span className="size-[50%] rounded-full border-2 border-accent" />
     </span>
   )
 }
@@ -329,7 +329,7 @@ export function Sidebar({ active, onNavigate }: SidebarProps) {
                       <motion.span
                         layoutId="tab-active"
                         transition={SPRING}
-                        className="absolute inset-0 rounded-2xl bg-accent/10 shadow-[0_0_20px_-6px_rgb(var(--accent-rgb)/0.5)]"
+                        className="absolute inset-0 rounded-2xl bg-accent/10"
                       />
                     )}
                   </AnimatePresence>

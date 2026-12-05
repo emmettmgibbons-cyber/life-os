@@ -12,7 +12,7 @@ type ButtonProps = Omit<HTMLMotionProps<'button'>, 'children'> & {
 
 const VARIANT = {
   primary:
-    'bg-accent text-black font-semibold shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.4),0_8px_24px_-6px_rgb(var(--accent-rgb)/0.45),inset_0_1px_0_rgba(255,255,255,0.45)] hover:shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.6),0_10px_32px_-4px_rgb(var(--accent-rgb)/0.6),inset_0_1px_0_rgba(255,255,255,0.5)]',
+    'bg-accent text-black font-semibold',
   glass:
     'bg-white/[0.05] text-text border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] hover:bg-white/[0.08] hover:border-white/[0.16]',
   ghost: 'text-muted hover:text-text hover:bg-white/[0.05]',

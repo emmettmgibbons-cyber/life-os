@@ -138,16 +138,16 @@ export function Movement({ className }: { className?: string }) {
           <p className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-text/70 tnum">{prev ? fmtMinutes(prev) : '—'}</p>
         </div>
       </div>
-      <div className="mt-6 flex h-[150px] items-end gap-2 sm:gap-3">
+      <div className="mt-10 flex h-[150px] items-end gap-2 sm:gap-3">
         {days.map((d) => (
           <div key={d.key} className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2" title={d.today ? undefined : `${shortDay(fromKey(d.key))} · ${fmtMinutes(d.v)}`}>
             {d.today && (
-              <span className="absolute whitespace-nowrap rounded-full bg-surface-3 px-2.5 py-1 text-[11.5px] font-medium text-text ring-1 ring-white/10 tnum" style={{ bottom: Math.max(6, (d.v / max) * 96) + 34 }}>
+              <span className="absolute right-0 whitespace-nowrap rounded-full bg-surface-3 px-2.5 py-1 text-[11.5px] font-medium text-text ring-1 ring-white/10 tnum" style={{ bottom: Math.max(6, (d.v / max) * 96) + 34 }}>
                 {shortDay(fromKey(t.key))} · {fmtMinutes(t.v)}
               </span>
             )}
             <span
-              className={cn('w-full max-w-[44px] rounded-lg transition-colors', d.today ? 'bg-accent shadow-[0_0_16px_rgb(var(--accent-rgb)/0.4)]' : 'bg-white/[0.12] group-hover:bg-white/[0.2]')}
+              className={cn('w-full max-w-[44px] rounded-lg transition-colors', d.today ? 'bg-accent' : 'bg-white/[0.12] group-hover:bg-white/[0.2]')}
               style={{ height: Math.max(6, Math.round((d.v / max) * 96)) }}
             />
             <span className={cn('text-[11.5px]', d.today ? 'text-text' : 'text-muted')}>{d.d}</span>

@@ -52,7 +52,7 @@ export function ProgressBar({
       >
         <motion.div
           className="absolute inset-y-0 left-0 rounded-full bg-accent"
-          style={{ boxShadow: '0 0 12px rgb(var(--accent-rgb) / 0.55), 0 0 2px rgb(var(--accent-rgb) / 0.9)' }}
+          
           initial={{ width: reduce ? `${pct * 100}%` : 0 }}
           animate={{ width: `${pct * 100}%` }}
           transition={{ type: 'spring', stiffness: 90, damping: 20, mass: 0.8 }}

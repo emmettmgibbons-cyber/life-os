@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Atmosphere, Backdrop, BuildBadge, CommandPalette, CursorGlow, NAV, Sidebar, TopBar, useSidebarWide } from './components'
+import { BuildBadge, CommandPalette, NAV, Sidebar, TopBar, useSidebarWide } from './components'
 import { cn } from './lib/cn'
 import { ROUTES, useHashRoute, type Route } from './hooks/useHashRoute'
 import { useUiSounds } from './hooks/useUiSounds'
@@ -65,8 +65,6 @@ function Shell() {
 
   return (
     <UICtx.Provider value={ui}>
-      <Backdrop />
-      <CursorGlow />
       <TopBar />
       <Sidebar active={route} onNavigate={navigate} />
 
@@ -99,7 +97,6 @@ function Shell() {
 
       <BuildBadge />
       <CommandPalette open={palette.open} openId={palette.id} prefill={palette.prefill} onClose={() => setPalette((p) => ({ ...p, open: false }))} />
-      <Atmosphere />
 
       <AnimatePresence>
         {dimKey > 0 && (

@@ -83,7 +83,7 @@ export function Avatar({ label, size = 32, active, className }: { label: string;
       className={cn(
         'grid shrink-0 place-items-center rounded-full border font-mono font-semibold',
         active
-          ? 'border-accent/60 bg-accent/[0.12] text-accent shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.12)]'
+          ? 'border-accent/60 bg-accent/[0.12] text-accent'
           : 'border-white/[0.09] bg-surface-3 text-text/80',
         className,
       )}
@@ -103,7 +103,7 @@ export function TickBar({ value, max, ticks = 64, className }: { value: number; 
           key={i}
           className={cn(
             'flex-1 rounded-full transition-colors duration-500',
-            i < filled ? 'bg-accent shadow-[0_0_6px_rgb(var(--accent-rgb)/0.45)]' : 'bg-white/[0.08]',
+            i < filled ? 'bg-accent' : 'bg-white/[0.08]',
           )}
           style={{ transitionDelay: `${i * 6}ms` }}
         />

@@ -99,7 +99,7 @@ export function DualLineChart({
           )}
           <g clipPath={`url(#${clip})`}>
             <path d={monotonePath(prevPts)} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth={1.5} strokeDasharray="4 4" />
-            <path d={monotonePath(curPts)} fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth={2.25} strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 6px rgb(var(--accent-rgb) / 0.45))' }} />
+            <path d={monotonePath(curPts)} fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth={2.25} strokeLinecap="round" />
           </g>
           {h && hover !== null && (
             <g>
@@ -209,7 +209,7 @@ export function HairlineBars({
           {hv && hover !== null && (
             <g>
               <line x1={bx(hover) + bw / 2} x2={bx(hover) + bw / 2} y1={PAD.t} y2={base - bh(hv.v)} stroke="rgba(255,255,255,0.3)" />
-              {hv.v > 0 && <rect x={bx(hover)} y={base - bh(hv.v)} width={bw} height={bh(hv.v)} fill="rgb(var(--accent-rgb))" style={{ filter: 'drop-shadow(0 0 6px rgb(var(--accent-rgb) / 0.6))' }} />}
+              {hv.v > 0 && <rect x={bx(hover)} y={base - bh(hv.v)} width={bw} height={bh(hv.v)} fill="rgb(var(--accent-rgb))" />}
             </g>
           )}
           <rect

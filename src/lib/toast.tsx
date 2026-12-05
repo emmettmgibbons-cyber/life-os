@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               // solid-ish fill, no backdrop blur: keeps blurred layers to a minimum
               className="pointer-events-auto relative w-full overflow-hidden rounded-2xl border border-white/[0.09] bg-[rgba(14,14,16,0.92)] py-2.5 pl-4 pr-5 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.07)] sm:w-auto sm:min-w-[280px]"
             >
-              <span className="absolute inset-y-2 left-0 w-[2px] rounded-full bg-accent shadow-[0_0_8px_rgb(var(--accent-rgb)/0.8)]" />
+              <span className="absolute inset-y-2 left-0 w-[2px] rounded-full bg-accent" />
               <div className="flex items-start gap-4">
                 <div className="min-w-0 flex-1">
                   <p className="font-mono text-[12.5px] text-text">{t.message}</p>

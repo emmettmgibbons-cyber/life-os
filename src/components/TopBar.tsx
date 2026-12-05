@@ -37,7 +37,7 @@ function Energy({ minutes, goal }: { minutes: number; goal: number }) {
       <span className="flex items-center">
         <span className="relative h-[11px] w-[22px] rounded-[3px] border border-white/30 p-[1.5px]">
           <motion.span
-            className="block h-full rounded-[1.5px] bg-accent shadow-[0_0_6px_rgb(var(--accent-rgb)/0.7)]"
+            className="block h-full rounded-[1.5px] bg-accent"
             initial={false}
             animate={{ width: `${pct}%` }}
             transition={{ type: 'spring', stiffness: 120, damping: 20 }}
@@ -113,7 +113,7 @@ export function TopBar() {
         <Grind minutes={weekMinutes} />
         <Energy minutes={todayMinutes} goal={Math.round((settings.monthlyGoalHours * 60) / 30)} />
         <span className="flex items-center gap-1.5" title="Online">
-          <span className="blink size-1.5 rounded-full bg-accent shadow-[0_0_6px_rgb(var(--accent-rgb)/0.9)]" />
+          <span className="blink size-1.5 rounded-full bg-accent" />
           <span className="label hidden !text-[9.5px] !text-text/80 sm:inline">ONLINE</span>
         </span>
         <Clock />

@@ -34,7 +34,7 @@ export function Card({
 
 type PillVariant = 'accent' | 'white' | 'outline' | 'ghost'
 const PILL: Record<PillVariant, string> = {
-  accent: 'bg-accent text-black font-semibold shadow-[0_0_18px_rgb(var(--accent-rgb)/0.25)] hover:brightness-110',
+  accent: 'bg-accent text-black font-semibold hover:bg-white',
   white: 'bg-[#f2f0ea] text-black font-medium hover:bg-white',
   outline: 'border border-white/[0.1] text-text/90 hover:bg-surface-3 hover:text-text',
   ghost: 'text-muted hover:bg-white/[0.05] hover:text-text',

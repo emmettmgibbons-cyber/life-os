@@ -14,7 +14,7 @@
   --color-surface-3: #1f1f1f;
   --color-text: #f2f0ea;
   --color-muted: #8c8a85;
-  --color-accent: #22d3ee;
+  --color-accent: #f2f0ea;
   --color-pos: #4ade80;
   --color-neg: #f87171;
   --color-tile-blue: #6aa7ec;
@@ -23,7 +23,6 @@
   --color-tile-sage: #b9d3c7;
 
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Newsreader Variable', Newsreader, 'Source Serif 4', Georgia, serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 
   --radius-glass: 24px;
@@ -32,7 +31,7 @@
 
 /* Runtime knobs (Night Shift swaps these). Accent as RGB triplet for glows: rgb(var(--accent-rgb) / 0.4) */
 :root {
-  --accent-rgb: 34 211 238;
+  --accent-rgb: 242 240 234;
   --glass-alpha: 0.04;
   --pool-opacity: 1;
   color-scheme: dark;

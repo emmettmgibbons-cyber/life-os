@@ -161,7 +161,7 @@ export function Editor({ path, onPath, className }: { path: string; onPath: (p: 
                 on ? 'bg-white/[0.04] text-text' : 'text-muted hover:text-text',
               )}
             >
-              {on && <span className="absolute inset-x-0 top-0 h-px bg-accent shadow-[0_0_8px_rgb(var(--accent-rgb)/0.9)]" />}
+              {on && <span className="absolute inset-x-0 top-0 h-px bg-accent" />}
               {p.split('/').pop()}
               {on && !done && <span className="size-1.5 rounded-full bg-accent/80" title="unsaved" />}
             </button>

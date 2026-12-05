@@ -9,18 +9,13 @@ import { PillButton } from './kit'
 
 export function Greeting() {
   const s = useStore()
-  const { openPalette, navigate } = useUI()
-  const h = new Date().getHours()
-  const part = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
-  const today = s.todayItems.length
+  const { openPalette } = useUI()
   return (
-    <header className="flex flex-col gap-4 pt-1 2xl:flex-row 2xl:items-end 2xl:justify-between">
+    <header className="flex flex-col gap-4 pt-1 2xl:flex-row 2xl:items-center 2xl:justify-between">
       <div className="min-w-0 2xl:shrink-0">
-        <h1 className="font-serif text-[34px] font-medium leading-[1.1] !tracking-[-0.02em] text-text sm:text-[40px]">
-          {part}, {s.settings.name}
-        </h1>
-        <p className="mt-1.5 text-[14px] text-muted">
-          {today ? `${today} logged today` : 'Nothing logged today'}
+        <h1 className="text-[28px] font-semibold leading-tight !tracking-[-0.025em] text-text sm:text-[32px]">Welcome back, {s.settings.name}!</h1>
+        <p className="mt-1 text-[13.5px] text-muted">
+          {s.todayItems.length ? `${s.todayItems.length} logged today` : 'Nothing logged today'}
           {s.streak ? ` · ${s.streak}-day streak` : ''}
         </p>
       </div>
@@ -37,10 +32,7 @@ export function Greeting() {
           )
         })}
         <PillButton icon={<Command />} onClick={() => openPalette()}>
-          Command <kbd className="ml-0.5 font-mono text-[11px] text-muted">⌘K</kbd>
-        </PillButton>
-        <PillButton variant="white" className="ml-1" onClick={() => navigate('log')}>
-          Open log
+          Command
         </PillButton>
       </div>
     </header>

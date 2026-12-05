@@ -112,7 +112,7 @@ export function Heatmap({ items, className }: { items: Item[]; className?: strin
   }, [])
 
   const level = (v: number) => (v <= 0 ? 0 : v <= thresholds[0] ? 1 : v <= thresholds[1] ? 2 : v <= thresholds[2] ? 3 : 4)
-  const LV = ['bg-white/[0.05]', 'bg-accent/25', 'bg-accent/45', 'bg-accent/70', 'bg-accent shadow-[0_0_6px_rgb(var(--accent-rgb)/0.6)]']
+  const LV = ['bg-white/[0.05]', 'bg-accent/25', 'bg-accent/45', 'bg-accent/70', 'bg-accent']
   const h = hover ? byDay.get(hover) : null
 
   return (
