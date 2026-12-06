@@ -71,16 +71,24 @@ vi.mock('@anthropic-ai/sdk', () => {
 })
 
 import { GET, POST } from '../ai'
+import { POST as APPLY } from '../ai-apply'
 import { POST as UNDO } from '../ai-undo'
 
-const post = async (message: string) => {
-  const res = await POST(new Request('http://x/api/ai', { method: 'POST', body: JSON.stringify({ message }) }))
+const post = async (message: string, history?: unknown) => {
+  const res = await POST(new Request('http://x/api/ai', { method: 'POST', body: JSON.stringify({ message, history, today: '2026-12-06' }) }))
+  return { status: res.status, body: await res.json() }
+}
+const applyOps = async (ops: unknown) => {
+  const res = await APPLY(new Request('http://x/api/ai-apply', { method: 'POST', body: JSON.stringify({ ops, today: '2026-12-06' }) }))
   return { status: res.status, body: await res.json() }
 }
 
 beforeEach(() => {
   tables.settings = [{ user_id: 'u1', ai_budget_usd: 100, labels: {} }]
-  tables.skill_nodes = [{ id: 'root', parent_id: null, name: 'In-Person Sales', description: '', status: 'in_progress', sort: 0, user_id: 'u1' }]
+  tables.funnel_stages = [{ id: 's5', slug: 'objections', name: 'Objections', purpose: 'Turn doubts into reasons.', position: 5 }]
+  tables.funnel_skills = [{ id: 'k1', stage_id: 's5', slug: 'price', name: 'Price', description: '', level: 0, level_updated_at: null, sort: 0 }]
+  tables.funnel_lines = [{ id: 'l1', skill_id: 'k1', text: 'That’s fair.', sort: 0 }]
+  tables.funnel_notes = []
   tables.ai_usage = []
   tables.ai_changes = []
   tables.holdings = [{ id: 'h1', ticker: 'AAA' }]
@@ -90,47 +98,85 @@ beforeEach(() => {
   process.env.ANTHROPIC_API_KEY = 'test'
 })
 
-describe('POST /api/ai', () => {
-  it('applies tool calls, records real usage and cost, and can be undone', async () => {
-    script.push(
-      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'add_skill', input: { name: 'Opening', parent_id: 'root' } }] },
-      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Added Opening.' }] },
-    )
-    const { status, body } = await post('add an opening skill')
+const LOG = [
+  { type: 'tool_use', id: 't1', name: 'add_note', input: { skill: 'objections.price', text: 'Neighbour said $25 was too much and I froze.' } },
+  { type: 'tool_use', id: 't2', name: 'update_skill', input: { skill: 'objections.price', level: 1 } },
+  { type: 'tool_use', id: 't3', name: 'add_line', input: { skill: 'objections.price', text: 'What were you expecting it to be?' } },
+]
+
+describe('the coach', () => {
+  it('proposes changes without saving, then applies and undoes them', async () => {
+    script.push({ stop_reason: 'tool_use', content: LOG }, { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Freezing is normal. Next time ask what they expected.' }] })
+    const { status, body } = await post('/log talked to a neighbor, he said $25 was too much and I froze')
     expect(status).toBe(200)
-    expect(body.reply).toBe('Added Opening.')
-    expect(body.changes).toEqual(['Add "Opening" under "In-Person Sales"'])
-    expect(tables.skill_nodes.map((n) => n.name)).toEqual(['In-Person Sales', 'Opening'])
+    expect(body.reply).toContain('Next time')
+    expect(body.proposal.diffs.map((d: { log: string }) => d.log)).toEqual(['add_note(objections.price)', 'update_skill(objections.price)', 'add_line(objections.price)'])
+    expect(body.proposal.diffs[0]).toMatchObject({ target: 'objections.price › notes', added: ['2026-12-06  Neighbour said $25 was too much and I froze.'] })
+    // nothing saved yet
+    expect(tables.funnel_notes).toHaveLength(0)
+    expect(tables.funnel_skills[0].level).toBe(0)
+    expect(tables.ai_changes).toHaveLength(0)
     // two model calls: 2000 input and 400 output tokens at $0.10 / $0.50 per million
     expect(tables.ai_usage[0]).toMatchObject({ model: 'claude-haiku-5-5', input_tokens: 2000, output_tokens: 400 })
     expect(Number(tables.ai_usage[0].cost_usd)).toBeCloseTo(0.0004, 10)
     expect(body.usage.spent).toBeCloseTo(0.0004, 10)
-    expect(sent[0].tools.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'set_label'])
-    expect(JSON.stringify(sent[0])).not.toMatch(/AAA|holdings.*h1|sb_|ANTHROPIC_API_KEY=/)
+
+    const applied = await applyOps(body.proposal.ops)
+    expect(applied.status).toBe(200)
+    expect(applied.body.applied).toEqual(['add_note(objections.price)', 'update_skill(objections.price)', 'add_line(objections.price)'])
+    expect(tables.funnel_notes).toHaveLength(1)
+    expect(tables.funnel_notes[0]).toMatchObject({ skill_id: 'k1', noted_on: '2026-12-06', user_id: 'u1' })
+    expect(tables.funnel_skills[0].level).toBe(1)
+    expect(tables.funnel_lines.map((l) => l.text)).toEqual(['That’s fair.', 'What were you expecting it to be?'])
+    expect(sent).toHaveLength(2) // applying calls no model
 
     const undo = await UNDO(new Request('http://x/api/ai-undo', { method: 'POST' }))
-    expect((await undo.json()).undone).toContain('Opening')
-    expect(tables.skill_nodes.map((n) => n.name)).toEqual(['In-Person Sales'])
+    expect((await undo.json()).undone).toContain('add_note(objections.price)')
+    expect(tables.funnel_notes).toHaveLength(0)
+    expect(tables.funnel_skills[0].level).toBe(0)
+    expect(tables.funnel_lines).toHaveLength(1)
     expect((await UNDO(new Request('http://x', { method: 'POST' }))).status).toBe(404)
   })
 
-  it('cannot touch holdings or income even if the model tries', async () => {
+  it('sends the whole funnel and the recent chat, and nothing else', async () => {
+    script.push({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Too much? Compared to what?' }] })
+    const { body } = await post('ok go', [{ role: 'assistant', text: 'stray' }, { role: 'user', text: '/roleplay price' }, { role: 'assistant', text: 'Twenty-five? For that?' }])
+    expect(body.proposal).toBeNull()
+    expect(sent[0].tools.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'add_line', 'edit_line', 'remove_line', 'add_note', 'set_label'])
+    const msgs = sent[0].messages as { role: string; content: string }[]
+    expect(msgs.map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
+    expect(msgs[2].content).toContain('objections.price — "Price", level 0 (Not started)')
+    expect(msgs[2].content).toContain('line 1: That’s fair.')
+    expect(msgs[2].content).toContain('Message from the owner: ok go')
+    expect(JSON.stringify(sent[0])).not.toMatch(/AAA|holdings.*h1|sb_|ANTHROPIC_API_KEY=/)
+  })
+
+  it('cannot touch holdings or income even if the model or the browser tries', async () => {
     script.push(
       { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'delete_holding', input: { id: 'h1' } }] },
       { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I can not change holdings.' }] },
     )
     const { body } = await post('delete my AAA holding')
-    expect(body.changes).toEqual([])
+    expect(body.proposal).toBeNull()
+    expect(JSON.stringify(sent[1].messages)).toContain('Unknown tool delete_holding')
+    const forged = await applyOps([{ name: 'delete_holding', input: { id: 'h1' } }])
+    expect(forged.status).toBe(409)
     expect(tables.holdings).toHaveLength(1)
     expect(tables.income).toHaveLength(1)
     expect(tables.ai_changes).toHaveLength(0)
-    expect(JSON.stringify(sent[1].messages)).toContain('Unknown tool delete_holding')
+  })
+
+  it('refuses a proposal that no longer fits, changing nothing', async () => {
+    const r = await applyOps([{ name: 'add_note', input: { skill: 'objections.price', text: 'ok' } }, { name: 'remove_line', input: { skill: 'objections.price', line: 4 } }])
+    expect(r.status).toBe(409)
+    expect(r.body.error).toContain('nothing was changed')
+    expect(tables.funnel_notes).toHaveLength(0)
   })
 
   it('stops with a clear message once the budget is used up', async () => {
     tables.settings[0].ai_budget_usd = 0.01
     tables.ai_usage.push({ cost_usd: 0.01, input_tokens: 1, output_tokens: 1 })
-    const { status, body } = await post('add a skill')
+    const { status, body } = await post('/drill')
     expect(status).toBe(402)
     expect(body.error).toContain('budget of $0.01 is used up')
     expect(sent).toHaveLength(0)

@@ -1,62 +1,92 @@
 import { describe as group, expect, it } from 'vitest'
 import { apply, describe, TOOLS, type State } from '../_lib/skillOps'
 
-const base: State = {
-  nodes: [
-    { id: 'root', parent_id: null, name: 'In-Person Sales', description: '', status: 'in_progress', sort: 0 },
-    { id: 'open', parent_id: 'root', name: 'Opening', description: 'First ten seconds', status: 'locked', sort: 0 },
-    { id: 'close', parent_id: 'root', name: 'Closing', description: '', status: 'locked', sort: 1 },
-    { id: 'ask', parent_id: 'close', name: 'Asking for the sale', description: '', status: 'locked', sort: 0 },
-  ],
+let n = 0
+const ctx = { newId: () => `new${++n}`, today: '2026-12-06', now: '2026-12-06T12:00:00.000Z' }
+const base = (): State => ({
   labels: {},
+  funnel: {
+    stages: [
+      { id: 's5', slug: 'objections', name: 'Objections', purpose: 'Turn doubts into reasons.', position: 5 },
+      { id: 's6', slug: 'close', name: 'Close', purpose: 'Ask for the yes.', position: 6 },
+    ],
+    skills: [
+      { id: 'k1', stage_id: 's5', slug: 'price', name: 'Price', description: 'Stay relaxed.', level: 1, level_updated_at: null, sort: 0, lines: [{ id: 'l1', text: 'That’s fair.', sort: 0 }, { id: 'l2', text: 'What were you expecting?', sort: 1 }], notes: [] },
+      { id: 'k2', stage_id: 's6', slug: 'asking-clearly', name: 'Asking clearly', description: '', level: 0, level_updated_at: null, sort: 0, lines: [], notes: [] },
+    ],
+  },
+})
+const ok = (state: State, name: string, input: unknown) => {
+  const out = apply(state, name, input, ctx)
+  if ('error' in out) throw new Error(out.error)
+  return out
 }
-const ok = (r: ReturnType<typeof apply>) => {
-  if ('error' in r) throw new Error(r.error)
-  return r
-}
+const err = (state: State, name: string, input: unknown) => (apply(state, name, input, ctx) as { error: string }).error
 
-group('assistant tools', () => {
-  it('offers only skill and label tools', () => {
-    expect(TOOLS.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'set_label'])
+group('coach tools', () => {
+  it('offers exactly the funnel tools and the label tool', () => {
+    expect(TOOLS.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'add_line', 'edit_line', 'remove_line', 'add_note', 'set_label'])
   })
-  it('adds a node under a parent with the next sort order', () => {
-    const r = ok(apply(base, 'add_skill', { name: '  Rapport  ', parent_id: 'root', status: 'in_progress' }, () => 'new'))
-    expect(r.state.nodes.at(-1)).toEqual({ id: 'new', parent_id: 'root', name: 'Rapport', description: '', status: 'in_progress', sort: 2 })
-    expect(r.preview).toBe('Add "Rapport" under "In-Person Sales"')
-    expect(base.nodes).toHaveLength(4) // input is not mutated
+
+  it('adds a dated note as a diff without touching the input state', () => {
+    const state = base()
+    const out = ok(state, 'add_note', { skill: 'objections.price', text: 'Froze when he said $25 was too much.' })
+    expect(out.diff).toEqual({ tool: 'add_note', target: 'objections.price › notes', log: 'add_note(objections.price)', removed: [], added: ['2026-12-06  Froze when he said $25 was too much.'] })
+    expect(out.state.funnel.skills[0].notes[0]).toMatchObject({ noted_on: '2026-12-06', text: 'Froze when he said $25 was too much.' })
+    expect(state.funnel.skills[0].notes).toEqual([])
   })
-  it('renames, describes and changes status', () => {
-    const r = ok(apply(base, 'update_skill', { id: 'open', name: 'The opener', status: 'done' }))
-    expect(r.state.nodes.find((n) => n.id === 'open')).toMatchObject({ name: 'The opener', status: 'done', description: 'First ten seconds' })
-    expect(r.preview).toBe('Rename "Opening" to "The opener"; Mark "The opener" done')
+
+  it('adds, edits and removes lines by number', () => {
+    let s = ok(base(), 'add_line', { skill: 'objections.price', text: 'Would the front only for $15 help?' })
+    expect(s.diff.added).toEqual(['Would the front only for $15 help?'])
+    expect(s.result).toContain('line 3')
+    s = ok(s.state, 'edit_line', { skill: 'objections.price', line: 1, text: 'That’s fair. What were you expecting it to be?' })
+    expect(s.diff).toMatchObject({ target: 'objections.price › lines', removed: ['That’s fair.'], added: ['That’s fair. What were you expecting it to be?'] })
+    s = ok(s.state, 'remove_line', { skill: 'objections.price', line: 2 })
+    expect(s.state.funnel.skills[0].lines.map((l) => l.id)).toHaveLength(2)
+    expect(err(s.state, 'remove_line', { skill: 'objections.price', line: 9 })).toContain('no line 9')
+    expect(err(base(), 'add_line', { skill: 'objections.price', text: 'that’s fair.' })).toContain('already has this line')
   })
-  it('moves a node but never under itself or its children', () => {
-    expect(ok(apply(base, 'move_skill', { id: 'ask', parent_id: 'open' })).state.nodes.find((n) => n.id === 'ask')!.parent_id).toBe('open')
-    expect(ok(apply(base, 'move_skill', { id: 'close', parent_id: null })).preview).toBe('Move "Closing" to the top level')
-    expect(apply(base, 'move_skill', { id: 'close', parent_id: 'ask' })).toEqual({ error: 'A skill cannot be moved under itself.' })
-    expect(apply(base, 'move_skill', { id: 'close', parent_id: 'close' })).toHaveProperty('error')
+
+  it('changes level with labels and stamps the time', () => {
+    const out = ok(base(), 'update_skill', { skill: 'objections.price', level: 2 })
+    expect(out.diff).toMatchObject({ target: 'objections.price', removed: ['level: 1 (Tried it)'], added: ['level: 2 (Shaky)'] })
+    expect(out.state.funnel.skills[0].level_updated_at).toBe(ctx.now)
+    expect(err(base(), 'update_skill', { skill: 'objections.price', level: 7 })).toContain('0 to 5')
+    expect(err(base(), 'update_skill', { skill: 'objections.price', level: 1 })).toBe('Nothing would change.')
   })
-  it('deletes a node with everything under it', () => {
-    const r = ok(apply(base, 'delete_skill', { id: 'close' }))
-    expect(r.state.nodes.map((n) => n.id)).toEqual(['root', 'open'])
-    expect(r.preview).toBe('Delete "Closing" and 1 skill under it')
+
+  it('adds a skill with a slug, moves it, and deletes it', () => {
+    let s = ok(base(), 'add_skill', { stage: 'close', name: '“Asking  clearly”' })
+    expect(s.diff.target).toBe('close.asking-clearly-2')
+    s = ok(s.state, 'move_skill', { skill: 'close.asking-clearly-2', stage: 'objections' })
+    expect(s.diff).toMatchObject({ target: 'close.asking-clearly-2 › stage', removed: ['close'], added: ['objections'] })
+    expect(s.result).toContain('objections.asking-clearly-2')
+    s = ok(s.state, 'delete_skill', { skill: 'objections.price' })
+    expect(s.diff.removed).toEqual(['name: Price', 'level: 1 (Tried it)', '2 lines, 0 notes'])
+    expect(s.state.funnel.skills.map((k) => k.id)).toHaveLength(2)
   })
-  it('renames a label and only the four known labels', () => {
-    const r = ok(apply(base, 'set_label', { key: 'income', text: 'Earnings' }))
-    expect(r.state.labels).toEqual({ income: 'Earnings' })
-    expect(r.preview).toBe('Rename the "Money made" label to "Earnings"')
-    expect(apply(base, 'set_label', { key: 'holdings_table', text: 'x' })).toHaveProperty('error')
+
+  it('refuses unknown skills, stages and tools', () => {
+    expect(err(base(), 'add_note', { skill: 'pitch.nope', text: 'x' })).toContain('no skill with id pitch.nope')
+    expect(err(base(), 'add_skill', { stage: 'pipeline', name: 'x' })).toContain('no stage')
+    expect(err(base(), 'delete_holding', { id: 'h1' })).toBe('Unknown tool delete_holding.')
+    expect(err(base(), 'run_code', {})).toBe('Unknown tool run_code.')
   })
-  it('rejects bad input and anything that is not one of its tools', () => {
-    expect(apply(base, 'add_skill', { name: '', parent_id: null })).toHaveProperty('error')
-    expect(apply(base, 'add_skill', { name: 'x'.repeat(81), parent_id: null })).toHaveProperty('error')
-    expect(apply(base, 'add_skill', { name: 'A', parent_id: 'missing' })).toHaveProperty('error')
-    expect(apply(base, 'update_skill', { id: 'open', status: 'mastered' })).toHaveProperty('error')
-    expect(apply(base, 'update_skill', { id: 'open' })).toEqual({ error: 'Nothing would change.' })
-    for (const name of ['edit_file', 'read_env', 'add_holding', 'delete_income', 'run_sql']) expect(apply(base, name, {})).toEqual({ error: `Unknown tool ${name}.` })
+
+  it('renames a label', () => {
+    const out = ok(base(), 'set_label', { key: 'income', text: 'Earned' })
+    expect(out.diff).toMatchObject({ target: 'labels.income', removed: ['Money made'], added: ['Earned'] })
+    expect(out.state.labels).toEqual({ income: 'Earned' })
   })
-  it('describes the tree for the model', () => {
-    expect(describe(base)).toContain('  - Opening [locked] (id: open) — First ten seconds')
-    expect(describe(base)).toContain('income: "Money made"')
+
+  it('describes the whole funnel for the model', () => {
+    const s = ok(base(), 'add_note', { skill: 'objections.price', text: 'He said too much.' }).state
+    const d = describe(s, '2026-12-06')
+    expect(d).toContain('05 objections — Objections: Turn doubts into reasons. (average 1.0)')
+    expect(d).toContain('objections.price — "Price", level 1 (Tried it). Stay relaxed.')
+    expect(d).toContain('line 2: What were you expecting?')
+    expect(d).toContain('note 2026-12-06: He said too much.')
+    expect(d).toContain('skills: "Sales funnel"')
   })
 })

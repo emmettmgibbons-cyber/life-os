@@ -1,32 +1,68 @@
 import type { Owner } from './auth.js'
-import type { SkillNode } from '../../src/lib/types.js'
+import { assemble, type Funnel } from '../../src/lib/funnel.js'
 import type { State } from './skillOps.js'
 
-const COLS = 'id,parent_id,name,description,status,sort'
+/** Thrown when the funnel tables have not been created yet. */
+export class NotSetUp extends Error {}
 
 export async function loadState(owner: Owner): Promise<State> {
-  const [n, s] = await Promise.all([owner.db.from('skill_nodes').select(COLS), owner.db.from('settings').select('labels').maybeSingle()])
-  if (n.error || s.error) throw new Error('Could not read the skill tree.')
-  return { nodes: (n.data ?? []) as SkillNode[], labels: (s.data?.labels ?? {}) as State['labels'] }
+  const [st, sk, li, no, s] = await Promise.all([
+    owner.db.from('funnel_stages').select('id,slug,name,purpose,position'),
+    owner.db.from('funnel_skills').select('id,stage_id,slug,name,description,level,level_updated_at,sort'),
+    owner.db.from('funnel_lines').select('id,skill_id,text,sort'),
+    owner.db.from('funnel_notes').select('id,skill_id,text,noted_on,created_at'),
+    owner.db.from('settings').select('labels').maybeSingle(),
+  ])
+  const bad = st.error || sk.error || li.error || no.error
+  if (bad) {
+    const e = bad as { code?: string; message?: string }
+    if (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message ?? '')) throw new NotSetUp('The sales funnel tables are not in the database yet. Run supabase/migrations/2026-12-06_sales_funnel.sql in Supabase.')
+    throw new Error('Could not read the sales funnel.')
+  }
+  if (s.error) throw new Error('Could not read the labels.')
+  return { funnel: assemble(st.data ?? [], sk.data ?? [], li.data ?? [], no.data ?? []), labels: (s.data?.labels ?? {}) as State['labels'] }
 }
 
+type Row = { id: string } & Record<string, unknown>
+const flat = (f: Funnel) => ({
+  skills: f.skills.map(({ lines: _l, notes: _n, ...s }): Row => s),
+  lines: f.skills.flatMap((s) => s.lines.map((l): Row => ({ ...l, skill_id: s.id }))),
+  notes: f.skills.flatMap((s) => s.notes.map((n): Row => ({ ...n, skill_id: s.id }))),
+})
+
 /**
- * Make the saved tree and labels match `target`. Rows are written before any
- * are removed, so a failure part-way can never leave fewer skills than intended.
+ * Make the saved funnel and labels match `target`. Only rows that differ are
+ * written, and rows are written before any are removed, so a failure part-way
+ * can never leave less than intended. Stages are never changed here.
  */
 export async function saveState(owner: Owner, current: State, target: State): Promise<void> {
-  if (target.nodes.length) {
-    const up = await owner.db.from('skill_nodes').upsert(target.nodes.map((n) => ({ ...n, user_id: owner.id })))
-    if (up.error) throw new Error('Could not save the skill tree.')
+  const cur = flat(current.funnel)
+  const next = flat(target.funnel)
+  const sync = async (table: string, a: Row[], b: Row[], phase: 'write' | 'remove') => {
+    if (phase === 'write') {
+      const had = new Map(a.map((r) => [r.id, JSON.stringify(r)]))
+      const changed = b.filter((r) => had.get(r.id) !== JSON.stringify(r))
+      if (changed.length && (await owner.db.from(table).upsert(changed.map((r) => ({ ...r, user_id: owner.id })))).error) throw new Error('Could not save the sales funnel.')
+    } else {
+      const keep = new Set(b.map((r) => r.id))
+      const gone = a.filter((r) => !keep.has(r.id)).map((r) => r.id)
+      if (gone.length && (await owner.db.from(table).delete().in('id', gone)).error) throw new Error('Could not save the sales funnel.')
+    }
   }
-  const keep = new Set(target.nodes.map((n) => n.id))
-  const gone = current.nodes.filter((n) => !keep.has(n.id)).map((n) => n.id)
-  if (gone.length) {
-    const del = await owner.db.from('skill_nodes').delete().in('id', gone)
-    if (del.error) throw new Error('Could not save the skill tree.')
-  }
+  await sync('funnel_skills', cur.skills, next.skills, 'write')
+  await sync('funnel_lines', cur.lines, next.lines, 'write')
+  await sync('funnel_notes', cur.notes, next.notes, 'write')
+  await sync('funnel_lines', cur.lines, next.lines, 'remove')
+  await sync('funnel_notes', cur.notes, next.notes, 'remove')
+  await sync('funnel_skills', cur.skills, next.skills, 'remove')
   if (JSON.stringify(current.labels) !== JSON.stringify(target.labels)) {
     const set = await owner.db.from('settings').update({ labels: target.labels, updated_at: new Date().toISOString() }).eq('user_id', owner.id)
     if (set.error) throw new Error('Could not save the labels.')
   }
 }
+
+export const ctxFor = (today: unknown) => ({
+  newId: () => crypto.randomUUID(),
+  today: typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : new Date().toISOString().slice(0, 10),
+  now: new Date().toISOString(),
+})

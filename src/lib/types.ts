@@ -9,7 +9,7 @@ export const LABEL_DEFAULTS = {
   portfolio: 'Portfolio',
   holdings: 'Holdings',
   income: 'Money made',
-  skills: 'Skill tree',
+  skills: 'Sales funnel',
 } as const
 export type LabelKey = keyof typeof LABEL_DEFAULTS
 
