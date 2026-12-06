@@ -12,17 +12,21 @@ _Screenshots use example numbers._
 
 - **Dashboard** shows, and only shows: one hero card with portfolio value, the change over the chosen range (1D, 1W, 1M, 1Y, All), a chart that follows the pointer, and a quiet market-status line; a row of small stats; your holdings with 30-day sparklines (click one to chart just that stock); and money made this month against last month with six months of bars. There is nothing to type into on this page.
 - **Manage data** (the `···` menu in the top corner) is where holdings and income are added, edited and deleted, and where the AI budget, your name and sign-out live. It also shows whether the server keys are set.
-- **Code** has a read-only viewer of this app's real source, a zoomable skill tree, and an assistant on the right that makes small edits for you.
+- **Code** has a read-only viewer of this app's real source, a sales funnel of in-person selling skills (seven stages, each skill with lines to say, dated notes and a 0 to 5 level), and a sales coach on the right that knows the funnel and proposes changes you apply or cancel.
 
 | Code page | Source viewer |
 | --- | --- |
-| ![Skill tree and assistant](docs/screenshots/code.png) | ![Source viewer](docs/screenshots/source.png) |
+| ![Sales funnel and coach](docs/screenshots/code.png) | ![Source viewer](docs/screenshots/source.png) |
 
-## The assistant
+## The sales coach
 
-The assistant uses Claude Haiku 5.5 (`claude-haiku-5-5`), the lowest-cost current Claude model: $0.10 per million input tokens and $0.50 per million output tokens ([pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked December 2026). The model and prices are in `api/_lib/pricing.ts`.
+The coach uses Claude Haiku 5.5 (`claude-haiku-5-5`), the lowest-cost current Claude model: $0.10 per million input tokens and $0.50 per million output tokens ([pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked December 2026). The model and prices are in `api/_lib/pricing.ts`.
 
-What it can do is fixed in `api/_lib/skillOps.ts`: add, rename, describe, move and delete skill tree nodes, set their status, and rename four display labels. It has no tool for source code, keys, holdings or income, and the server never sends it any of those. Each change is listed in the chat as it is saved, and the last one can be undone. Every request's real token counts are stored and priced, and requests stop once total spend reaches the budget (default $100, set under Manage data).
+Every request sends it the whole funnel (stages, skills, levels, lines, the three newest notes per skill) and the recent chat. What it can change is fixed in `api/_lib/skillOps.ts`: add, update, move and delete skills, add, edit and remove lines, add notes, and rename four display labels. It has no tool for source code, keys, holdings or income, and the server never sends it any of those.
+
+Nothing is saved when the coach answers. `api/ai.ts` only returns a proposal, shown in the chat as a small diff with Apply and Cancel. Apply sends it to `api/ai-apply.ts`, which checks it again and saves it; the last applied change can be undone (`api/ai-undo.ts`). Every request's real token counts are stored and priced, and requests stop once total spend reaches the budget (default $100, set under Manage data).
+
+Commands: `/log` a real conversation, `/debrief`, `/roleplay` (say "stop" to end and get a score), `/drill`, `/weakest`, `/clear`. Keys on the Code page: Ctrl or Cmd+K opens the command palette, `/` focuses the coach, arrow keys move between skill cards, Enter opens one, Esc closes, `?` lists these.
 
 ## Stock prices
 
@@ -57,6 +61,6 @@ If you connected Supabase through Vercel, the two Supabase rows are already ther
 
 ## Database
 
-`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again.
+`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables.
 
 On first sign-in the app creates your settings, the starter "In-Person Sales" skill branch, and copies anything the earlier browser-only version left in that browser into your account.
