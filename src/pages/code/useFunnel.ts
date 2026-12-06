@@ -76,10 +76,17 @@ export function useFunnel(uid: string | undefined) {
     if (!uid) return
     try {
       let f = await read()
-      if (!f.stages.length) {
+      // Seed once. The marker stops a funnel emptied on purpose from being refilled.
+      const marker = `life-os:funnel:seeded:${uid}`
+      if (!f.stages.length || (!f.skills.length && !localStorage.getItem(marker))) {
         seeding ??= seed().finally(() => (seeding = null))
         await seeding
         f = await read()
+      }
+      try {
+        localStorage.setItem(marker, '1')
+      } catch {
+        /* private mode */
       }
       setFunnel(f)
       setStatus('ready')
