@@ -22,9 +22,11 @@ _Screenshots use example numbers._
 
 The coach uses Claude Haiku 5.5 (`claude-haiku-5-5`), the lowest-cost current Claude model: $0.10 per million input tokens and $0.50 per million output tokens ([pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked December 2026). The model and prices are in `api/_lib/pricing.ts`.
 
-Every request sends it the whole funnel (stages, skills, levels, lines, the three newest notes per skill) and the recent chat. What it can change is fixed in `api/_lib/skillOps.ts`: add, update, move and delete skills, add, edit and remove lines, add notes, and rename four display labels. It has no tool for source code, keys, holdings or income, and the server never sends it any of those.
+Every request sends it the whole funnel (stages, skills, levels, lines, the three newest notes per skill) and the recent chat. What it can change is fixed in `api/_lib/skillOps.ts`: add, update, move and delete skills, add, edit and remove lines, add notes, remember or forget facts about you, and rename four display labels. It has no tool for source code, keys, holdings or income, and the server never sends it any of those.
 
 Nothing is saved when the coach answers. `api/ai.ts` only returns a proposal, shown in the chat as a small diff with Apply and Cancel. Apply sends it to `api/ai-apply.ts`, which checks it again and saves it; the last applied change can be undone (`api/ai-undo.ts`). Every request's real token counts are stored and priced, and requests stop once total spend reaches the budget (default $100, set under Manage data).
+
+**Memory.** The coach keeps a short list of facts about you (what you sell, prices, area, goals, how you like to be coached), stored in the `coach_memory` table and sent with every request. It proposes `remember` and `forget` changes like any other change, so nothing is saved without Apply. You can see, add, edit and delete facts yourself under **Memory** in the coach panel. `/clear` wipes the chat but not the memory.
 
 Commands: `/log` a real conversation, `/debrief`, `/roleplay` (say "stop" to end and get a score), `/drill`, `/weakest`, `/clear`. Keys on the Code page: Ctrl or Cmd+K opens the command palette, `/` focuses the coach, arrow keys move between skill cards, Enter opens one, Esc closes, `?` lists these.
 
@@ -61,6 +63,6 @@ If you connected Supabase through Vercel, the two Supabase rows are already ther
 
 ## Database
 
-`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables.
+`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables. For coach memory, run `supabase/migrations/2026-12-06_coach_memory.sql` the same way.
 
 On first sign-in the app creates your settings, the starter "In-Person Sales" skill branch, and copies anything the earlier browser-only version left in that browser into your account.

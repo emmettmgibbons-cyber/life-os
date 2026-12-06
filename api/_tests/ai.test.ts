@@ -6,6 +6,12 @@ let seq = 0
 
 // Just enough of the database client for these routes.
 function query(table: string) {
+  // a table that was never created answers like PostgREST does
+  if (!tables[table]) {
+    const missing = { data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${table}'` } }
+    const m: Record<string, unknown> = { select: () => m, order: () => m, then: (res: (v: unknown) => unknown) => res(missing) }
+    return m
+  }
   let rows = [...tables[table]]
   const q = {
     select: () => q,
@@ -89,6 +95,7 @@ beforeEach(() => {
   tables.funnel_skills = [{ id: 'k1', stage_id: 's5', slug: 'price', name: 'Price', description: '', level: 0, level_updated_at: null, sort: 0 }]
   tables.funnel_lines = [{ id: 'l1', skill_id: 'k1', text: 'That’s fair.', sort: 0 }]
   tables.funnel_notes = []
+  tables.coach_memory = [{ id: 'm1', text: 'Sells lawn mowing at $25 a yard.', created_at: '2026-12-01T00:00:00.000Z' }]
   tables.ai_usage = []
   tables.ai_changes = []
   tables.holdings = [{ id: 'h1', ticker: 'AAA' }]
@@ -142,12 +149,13 @@ describe('the coach', () => {
     script.push({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Too much? Compared to what?' }] })
     const { body } = await post('ok go', [{ role: 'assistant', text: 'stray' }, { role: 'user', text: '/roleplay price' }, { role: 'assistant', text: 'Twenty-five? For that?' }])
     expect(body.proposal).toBeNull()
-    expect(sent[0].tools.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'add_line', 'edit_line', 'remove_line', 'add_note', 'set_label'])
+    expect(sent[0].tools.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'add_line', 'edit_line', 'remove_line', 'add_note', 'remember', 'forget', 'set_label'])
     const msgs = sent[0].messages as { role: string; content: string }[]
     expect(msgs.map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
     expect(msgs[2].content).toContain('objections.price — "Price", level 0 (Not started)')
     expect(msgs[2].content).toContain('line 1: That’s fair.')
     expect(msgs[2].content).toContain('Message from the owner: ok go')
+    expect(msgs[2].content).toContain('What you remember about the owner:\n1. Sells lawn mowing at $25 a yard.')
     expect(JSON.stringify(sent[0])).not.toMatch(/AAA|holdings.*h1|sb_|ANTHROPIC_API_KEY=/)
   })
 
@@ -171,6 +179,33 @@ describe('the coach', () => {
     expect(r.status).toBe(409)
     expect(r.body.error).toContain('nothing was changed')
     expect(tables.funnel_notes).toHaveLength(0)
+  })
+
+  it('remembers and forgets only after Apply, and undo puts memory back', async () => {
+    script.push(
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'forget', input: { item: 1 } }, { type: 'tool_use', id: 't2', name: 'remember', input: { text: 'Sells lawn mowing at $30 a yard.' } }] },
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Updated your price.' }] },
+    )
+    const { body } = await post('I charge $30 now')
+    expect(body.proposal.diffs).toEqual([
+      { tool: 'forget', target: 'memory › 1', log: 'forget(1)', removed: ['Sells lawn mowing at $25 a yard.'], added: [] },
+      { tool: 'remember', target: 'memory › 1', log: 'remember()', removed: [], added: ['Sells lawn mowing at $30 a yard.'] },
+    ])
+    expect(tables.coach_memory.map((m) => m.text)).toEqual(['Sells lawn mowing at $25 a yard.'])
+    expect((await applyOps(body.proposal.ops)).status).toBe(200)
+    expect(tables.coach_memory).toMatchObject([{ text: 'Sells lawn mowing at $30 a yard.', user_id: 'u1' }])
+    await UNDO(new Request('http://x/api/ai-undo', { method: 'POST' }))
+    expect(tables.coach_memory.map((m) => m.text)).toEqual(['Sells lawn mowing at $25 a yard.'])
+  })
+
+  it('works without the memory table, and says memory is off', async () => {
+    delete tables.coach_memory
+    script.push({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ok.' }] })
+    const { status } = await post('hi')
+    expect(status).toBe(200)
+    expect(JSON.stringify(sent[0].messages)).toContain('memory is not switched on yet')
+    expect((await applyOps([{ name: 'add_note', input: { skill: 'objections.price', text: 'ok' } }])).status).toBe(200)
+    expect((await applyOps([{ name: 'remember', input: { text: 'x' } }])).status).toBe(409)
   })
 
   it('stops with a clear message once the budget is used up', async () => {

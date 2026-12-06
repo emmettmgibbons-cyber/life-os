@@ -7,6 +7,7 @@ import { useData } from '../../lib/data'
 import { money, today } from '../../lib/format'
 import { pathOf, type Funnel } from '../../lib/funnel'
 import { Skeleton } from '../../ui'
+import { Memory } from './Memory'
 
 type Usage = {
   model: string
@@ -148,6 +149,7 @@ export const Assistant = forwardRef<CoachHandle, Props>(function Assistant({ uid
   const [undoing, setUndoing] = useState(false)
   const [pick, setPick] = useState(0)
   const [sessionTokens, setSessionTokens] = useState(0)
+  const [memoryVersion, setMemoryVersion] = useState(0)
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const nextId = useRef(msgs.reduce((m, x) => Math.max(m, x.id), 0) + 1)
@@ -211,6 +213,7 @@ export const Assistant = forwardRef<CoachHandle, Props>(function Assistant({ uid
     try {
       const r = await api<{ changeId: string }>('ai-apply', { method: 'POST', body: { ops: m.proposal.ops, today: today() } })
       setProposal(m.id, { state: 'applied', changeId: r.changeId })
+      if (m.proposal.diffs.some((d) => d.tool === 'remember' || d.tool === 'forget')) setMemoryVersion((v) => v + 1)
       await Promise.all([onFunnelChanged(), loadUsage(), m.proposal.diffs.some((d) => d.tool === 'set_label') ? refresh() : null])
     } catch (err) {
       setProposal(m.id, { state: 'pending' })
@@ -225,6 +228,7 @@ export const Assistant = forwardRef<CoachHandle, Props>(function Assistant({ uid
       await api('ai-undo', { method: 'POST' })
       const id = usage?.lastChange?.id
       setMsgs((list) => list.map((m) => (m.proposal?.changeId && m.proposal.changeId === id ? { ...m, proposal: { ...m.proposal, state: 'undone' } } : m)))
+      setMemoryVersion((v) => v + 1)
       await Promise.all([onFunnelChanged(), refresh(), loadUsage()])
     } catch (err) {
       push({ role: 'note', text: err instanceof Error ? err.message : 'Could not undo.' })
@@ -295,6 +299,7 @@ export const Assistant = forwardRef<CoachHandle, Props>(function Assistant({ uid
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Credits usage={usage} failed={usageFailed} />
+      {!unavailable && <Memory version={memoryVersion} />}
 
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         {msgs.length === 0 && (

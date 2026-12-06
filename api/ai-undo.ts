@@ -12,7 +12,9 @@ export async function POST(request: Request) {
   // changes recorded by the old skill tree have a different shape and cannot be replayed
   if (!change || !change.before?.funnel) return json({ error: 'There is nothing to undo.' }, 404)
   try {
-    await saveState(owner, await loadState(owner), change.before)
+    const now = await loadState(owner)
+    // changes saved before memory existed leave memory as it is
+    await saveState(owner, now, { ...change.before, memory: change.before.memory === undefined ? now.memory : change.before.memory })
     const mark = await owner.db.from('ai_changes').update({ undone: true }).eq('id', change.id)
     if (mark.error) throw new Error('The change was undone but could not be marked as undone.')
   } catch (e) {

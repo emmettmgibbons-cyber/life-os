@@ -5,6 +5,7 @@ let n = 0
 const ctx = { newId: () => `new${++n}`, today: '2026-12-06', now: '2026-12-06T12:00:00.000Z' }
 const base = (): State => ({
   labels: {},
+  memory: [{ id: 'm1', text: 'Sells lawn mowing at $25 a yard.', created_at: '2026-12-01T00:00:00.000Z' }],
   funnel: {
     stages: [
       { id: 's5', slug: 'objections', name: 'Objections', purpose: 'Turn doubts into reasons.', position: 5 },
@@ -25,7 +26,7 @@ const err = (state: State, name: string, input: unknown) => (apply(state, name, 
 
 group('coach tools', () => {
   it('offers exactly the funnel tools and the label tool', () => {
-    expect(TOOLS.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'add_line', 'edit_line', 'remove_line', 'add_note', 'set_label'])
+    expect(TOOLS.map((t) => t.name)).toEqual(['add_skill', 'update_skill', 'move_skill', 'delete_skill', 'add_line', 'edit_line', 'remove_line', 'add_note', 'remember', 'forget', 'set_label'])
   })
 
   it('adds a dated note as a diff without touching the input state', () => {
@@ -88,5 +89,25 @@ group('coach tools', () => {
     expect(d).toContain('line 2: What were you expecting?')
     expect(d).toContain('note 2026-12-06: He said too much.')
     expect(d).toContain('skills: "Sales funnel"')
+  })
+
+  it('remembers and forgets facts by number, as proposals', () => {
+    const state = base()
+    const r = ok(state, 'remember', { text: 'Works weekends in Oak Park.' })
+    expect(r.diff).toEqual({ tool: 'remember', target: 'memory › 2', log: 'remember()', removed: [], added: ['Works weekends in Oak Park.'] })
+    expect(r.state.memory?.map((m) => m.text)).toEqual(['Sells lawn mowing at $25 a yard.', 'Works weekends in Oak Park.'])
+    expect(state.memory).toHaveLength(1)
+    expect(err(r.state, 'remember', { text: 'works weekends in oak park.' })).toMatch(/already/)
+    const f = ok(r.state, 'forget', { item: 1 })
+    expect(f.diff).toMatchObject({ target: 'memory › 1', log: 'forget(1)', removed: ['Sells lawn mowing at $25 a yard.'], added: [] })
+    expect(f.state.memory?.map((m) => m.text)).toEqual(['Works weekends in Oak Park.'])
+    expect(err(f.state, 'forget', { item: 5 })).toMatch(/no number 5/)
+  })
+
+  it('refuses memory changes while its table is missing, and says so in the context', () => {
+    const state = { ...base(), memory: null }
+    expect(err(state, 'remember', { text: 'x' })).toMatch(/not switched on/)
+    expect(describe(state, '2026-12-06')).toMatch(/memory is not switched on yet/)
+    expect(describe(base(), '2026-12-06')).toMatch(/What you remember about the owner:\n1\. Sells lawn mowing/)
   })
 })

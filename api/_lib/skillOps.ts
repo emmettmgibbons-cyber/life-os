@@ -11,7 +11,12 @@ import { average, findByPath, freeSlug, LEVELS, LIMITS, MAX_LINES, MAX_NOTES, MA
 import { LABEL_DEFAULTS, type LabelKey } from '../../src/lib/types.js'
 
 export type Labels = Partial<Record<LabelKey, string>>
-export type State = { funnel: Funnel; labels: Labels }
+/** One thing the coach remembers about the owner, shown to it numbered from 1, oldest first. */
+export type Memory = { id: string; text: string; created_at: string }
+/** `memory` is null when its table has not been created yet. */
+export type State = { funnel: Funnel; labels: Labels; memory: Memory[] | null }
+export const MEMORY_MAX = 40
+export const MEMORY_CHARS = 300
 /** One proposed change, shown as a small diff: lines removed and lines added at a target. */
 export type Diff = { tool: string; target: string; log: string; removed: string[]; added: string[] }
 export type Op = { name: string; input: unknown }
@@ -80,6 +85,16 @@ export const TOOLS = [
     input_schema: { type: 'object' as const, additionalProperties: false, required: ['skill', 'text'], properties: { skill: skillRef, text: { type: 'string', description: 'One to three plain sentences, at most 1000 characters.' } } },
   },
   {
+    name: 'remember',
+    description: 'Propose remembering one lasting fact about the owner or how they sell, so you know it in every future chat. One short sentence in the third person, for example "Sells lawn mowing at $25 a yard".',
+    input_schema: { type: 'object' as const, additionalProperties: false, required: ['text'], properties: { text: { type: 'string', description: 'At most 300 characters.' } } },
+  },
+  {
+    name: 'forget',
+    description: 'Propose forgetting one remembered fact, by its number in the memory list. Use it when a fact is wrong or out of date (then remember the new one).',
+    input_schema: { type: 'object' as const, additionalProperties: false, required: ['item'], properties: { item: { type: 'integer', minimum: 1, description: 'The number shown in the memory list.' } } },
+  },
+  {
     name: 'set_label',
     description: 'Propose renaming one of the small display labels in the app.',
     input_schema: {
@@ -123,7 +138,7 @@ function relocate(f: Funnel, cur: Skill, to: Stage): Skill {
 export function apply(state: State, name: string, raw: unknown, ctx: Ctx): Applied | { error: string } {
   const input = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const { funnel: f, labels } = state
-  const done = (funnel: Funnel, diff: Omit<Diff, 'tool'>, result: string): Applied => ({ state: { funnel, labels }, diff: { tool: name, ...diff }, result: `${result} This is a proposal: it is saved only if the owner presses Apply.` })
+  const done = (funnel: Funnel, diff: Omit<Diff, 'tool'>, result: string): Applied => ({ state: { ...state, funnel }, diff: { tool: name, ...diff }, result: `${result} This is a proposal: it is saved only if the owner presses Apply.` })
   try {
     switch (name) {
       case 'add_skill': {
@@ -231,7 +246,20 @@ export function apply(state: State, name: string, raw: unknown, ctx: Ctx): Appli
         const value = text(input.text, 'text', 40, 1)
         const before = labels[key] ?? LABEL_DEFAULTS[key]
         if (before === value) fail('Nothing would change.')
-        return { state: { funnel: f, labels: { ...labels, [key]: value } }, diff: { tool: name, target: `labels.${key}`, log: `set_label(${key})`, removed: [before], added: [value] }, result: 'Proposed. It is saved only if the owner presses Apply.' }
+        return { state: { ...state, labels: { ...labels, [key]: value } }, diff: { tool: name, target: `labels.${key}`, log: `set_label(${key})`, removed: [before], added: [value] }, result: 'Proposed. It is saved only if the owner presses Apply.' }
+      }
+      case 'remember': {
+        const mem = state.memory ?? fail('Memory is not switched on yet: the owner needs to add its table in Supabase first.')
+        if (mem.length >= MEMORY_MAX) fail(`Memory is full (${MEMORY_MAX} facts). Propose forgetting an old one first.`)
+        const t = text(input.text, 'text', MEMORY_CHARS, 1)
+        if (mem.some((m) => m.text.toLowerCase() === t.toLowerCase())) fail('That is already remembered.')
+        const n = mem.length + 1
+        return { state: { ...state, memory: [...mem, { id: ctx.newId(), text: t, created_at: ctx.now }] }, diff: { tool: name, target: `memory › ${n}`, log: 'remember()', removed: [], added: [t] }, result: `Proposed as memory ${n}. It is saved only if the owner presses Apply.` }
+      }
+      case 'forget': {
+        const mem = state.memory ?? fail('Memory is not switched on yet.')
+        const item = (typeof input.item === 'number' && Number.isInteger(input.item) && mem[input.item - 1]) || fail(`There are ${mem.length} remembered facts; there is no number ${String(input.item)}.`)
+        return { state: { ...state, memory: mem.filter((m) => m.id !== item.id) }, diff: { tool: name, target: `memory › ${String(input.item)}`, log: `forget(${String(input.item)})`, removed: [item.text], added: [] }, result: 'Proposed. The facts after it move up by one. It is saved only if the owner presses Apply.' }
       }
       default:
         return { error: `Unknown tool ${name}.` }
@@ -259,5 +287,6 @@ export function describe(state: State, today: string, notesPerSkill = 3): string
     }
   }
   const labels = LABEL_KEYS.map((k) => `${k}: "${state.labels[k] ?? LABEL_DEFAULTS[k]}"`).join(', ')
-  return `${out.join('\n')}\n\nDisplay labels: ${labels}`
+  const mem = state.memory === null ? '(memory is not switched on yet)' : state.memory.length ? state.memory.map((m, i) => `${i + 1}. ${m.text}`).join('\n') : '(nothing yet)'
+  return `What you remember about the owner:\n${mem}\n\n${out.join('\n')}\n\nDisplay labels: ${labels}`
 }

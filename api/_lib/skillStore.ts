@@ -1,26 +1,32 @@
 import type { Owner } from './auth.js'
 import { assemble, type Funnel } from '../../src/lib/funnel.js'
-import type { State } from './skillOps.js'
+import type { Memory, State } from './skillOps.js'
 
 /** Thrown when the funnel tables have not been created yet. */
 export class NotSetUp extends Error {}
 
+const isMissing = (e: { code?: string; message?: string }) => e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message ?? '')
+
 export async function loadState(owner: Owner): Promise<State> {
-  const [st, sk, li, no, s] = await Promise.all([
+  const [st, sk, li, no, s, m] = await Promise.all([
     owner.db.from('funnel_stages').select('id,slug,name,purpose,position'),
     owner.db.from('funnel_skills').select('id,stage_id,slug,name,description,level,level_updated_at,sort'),
     owner.db.from('funnel_lines').select('id,skill_id,text,sort'),
     owner.db.from('funnel_notes').select('id,skill_id,text,noted_on,created_at'),
     owner.db.from('settings').select('labels').maybeSingle(),
+    owner.db.from('coach_memory').select('id,text,created_at').order('created_at', { ascending: true }),
   ])
   const bad = st.error || sk.error || li.error || no.error
   if (bad) {
     const e = bad as { code?: string; message?: string }
-    if (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message ?? '')) throw new NotSetUp('The sales funnel tables are not in the database yet. Run supabase/migrations/2026-12-06_sales_funnel.sql in Supabase.')
+    if (isMissing(e)) throw new NotSetUp('The sales funnel tables are not in the database yet. Run supabase/migrations/2026-12-06_sales_funnel.sql in Supabase.')
     throw new Error('Could not read the sales funnel.')
   }
   if (s.error) throw new Error('Could not read the labels.')
-  return { funnel: assemble(st.data ?? [], sk.data ?? [], li.data ?? [], no.data ?? []), labels: (s.data?.labels ?? {}) as State['labels'] }
+  // memory is optional: without its table the coach simply works without it
+  if (m.error && !isMissing(m.error)) throw new Error('Could not read the coach memory.')
+  const memory = m.error ? null : ((m.data ?? []) as Memory[])
+  return { funnel: assemble(st.data ?? [], sk.data ?? [], li.data ?? [], no.data ?? []), labels: (s.data?.labels ?? {}) as State['labels'], memory }
 }
 
 type Row = { id: string } & Record<string, unknown>
@@ -55,6 +61,10 @@ export async function saveState(owner: Owner, current: State, target: State): Pr
   await sync('funnel_lines', cur.lines, next.lines, 'remove')
   await sync('funnel_notes', cur.notes, next.notes, 'remove')
   await sync('funnel_skills', cur.skills, next.skills, 'remove')
+  if (current.memory && target.memory) {
+    await sync('coach_memory', current.memory, target.memory, 'write')
+    await sync('coach_memory', current.memory, target.memory, 'remove')
+  }
   if (JSON.stringify(current.labels) !== JSON.stringify(target.labels)) {
     const set = await owner.db.from('settings').update({ labels: target.labels, updated_at: new Date().toISOString() }).eq('user_id', owner.id)
     if (set.error) throw new Error('Could not save the labels.')
