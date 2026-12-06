@@ -10,7 +10,7 @@ _Screenshots use example numbers._
 
 ## Pages
 
-- **Dashboard** shows, and only shows: portfolio value, today's change, all-time gain or loss, a value chart (1D, 1W, 1M, 1Y, All) with a hover readout, your holdings, and money made this month and all time. There is nothing to type into on this page.
+- **Dashboard** shows, and only shows: one hero card with portfolio value, the change over the chosen range (1D, 1W, 1M, 1Y, All), a chart that follows the pointer, and a quiet market-status line; a row of small stats; your holdings with 30-day sparklines (click one to chart just that stock); and money made this month against last month with six months of bars. There is nothing to type into on this page.
 - **Manage data** (the `···` menu in the top corner) is where holdings and income are added, edited and deleted, and where the AI budget, your name and sign-out live. It also shows whether the server keys are set.
 - **Code** has a read-only viewer of this app's real source, a zoomable skill tree, and an assistant on the right that makes small edits for you.
 
@@ -26,7 +26,7 @@ What it can do is fixed in `api/_lib/skillOps.ts`: add, rename, describe, move a
 
 ## Stock prices
 
-Prices come from [Twelve Data](https://twelvedata.com/pricing)'s free plan (8 lookups a minute, 800 a day), called only from the server and cached in the `price_cache` table. Quotes refresh every few minutes while the market is open, daily history twice a day. If the service is down or out of lookups, the dashboard keeps showing the last known values with a quiet "delayed" note. The math lives in `src/lib/portfolio.ts` and is tested against hand-worked numbers.
+Prices come from [Twelve Data](https://twelvedata.com/pricing)'s free plan (8 lookups a minute, 800 a day), called only from the server and cached in the `price_cache` table. Quotes refresh every few minutes while the market is open, daily history twice a day. History always reaches back at least a year, so even a stock bought yesterday has a line: the days before you bought it are drawn dimmer, with a marker where you bought. If the service is down or out of lookups, the dashboard keeps showing the last known values with a quiet "delayed" note. The math lives in `src/lib/portfolio.ts` and is tested against hand-worked numbers.
 
 ## Running it locally
 

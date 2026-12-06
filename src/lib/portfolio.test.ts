@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dailyHistory, historyFor, incomeSummary, intradayHistory, positions, summarize, type Prices } from './portfolio'
+import { chartSeries, dayRange, incomeSummary, positions, rangeChange, sparkline, summarize, yearRange, type Prices } from './portfolio'
 import type { Holding, Income } from './types'
 
 const lot = (ticker: string, shares: number, buy_date: string, buy_price: number): Holding => ({ id: `${ticker}-${buy_date}`, ticker, shares, buy_date, buy_price })
@@ -60,33 +60,77 @@ describe('positions and summary', () => {
   })
 })
 
-describe('history', () => {
-  it('values each day from the lots held that day', () => {
-    expect(dailyHistory(holdings, prices, '2026-03-06')).toEqual([
+describe('chart', () => {
+  const vals = (c: { points: { value: number }[] }) => c.points.map((x) => x.value)
+  it('values each day from the lots held that day, with a dim line before the first purchase', () => {
+    const c = chartSeries('All', holdings, prices, '2026-03-06')
+    expect(c.points).toEqual([
+      { t: '2026-02-27', value: 10 * 98, ghost: true }, // before buying: the first lot at that day's close
       { t: '2026-03-02', value: 10 * 102 }, // 1020
       { t: '2026-03-03', value: 10 * 104 + 2 * 52 }, // 1144
       { t: '2026-03-04', value: 15 * 108 + 2 * 52 }, // 1724, BBB carried forward
       { t: '2026-03-05', value: 15 * 115 + 2 * 48 }, // 1821
       { t: '2026-03-06', value: 1890 }, // live
     ])
+    expect(c.boughtAt).toBe(1)
   })
-  it('uses the buy price until a first close exists', () => {
-    const h = [lot('NEW', 4, '2026-03-05', 25)]
-    expect(dailyHistory(h, { quotes: {}, daily: {}, intraday: {} }, '2026-03-06')).toEqual([
-      { t: '2026-03-05', value: 100 },
-      { t: '2026-03-06', value: 100 },
-    ])
+  it('filters by range, and has no purchase marker when the range starts after it', () => {
+    const c = chartSeries('1W', holdings, prices, '2026-03-11')
+    expect(c.points.map((x) => x.t)).toEqual(['2026-03-04', '2026-03-05', '2026-03-11'])
+    expect(c.boughtAt).toBeNull()
+    expect(chartSeries('All', [], prices, '2026-03-06').points).toEqual([])
   })
-  it('filters by range and returns nothing without holdings', () => {
-    expect(historyFor('1W', holdings, prices, '2026-03-11').map((x) => x.t)).toEqual(['2026-03-04', '2026-03-05', '2026-03-11'])
-    expect(historyFor('All', holdings, prices, '2026-03-06')).toHaveLength(5)
-    expect(historyFor('All', [], prices, '2026-03-06')).toEqual([])
+  it('draws a stock bought today from its real closes before the purchase', () => {
+    const c = chartSeries('1W', [lot('AAA', 2, '2026-03-06', 119)], prices, '2026-03-06')
+    expect(c.points.map((x) => [x.value, Boolean(x.ghost)])).toEqual([[196, true], [204, true], [208, true], [216, true], [230, true], [240, false]])
+    expect(c.boughtAt).toBe(5)
   })
-  it('builds the latest session from intraday bars', () => {
-    expect(intradayHistory(holdings, prices)).toEqual([
-      { t: '2026-03-06 09:30:00', value: 15 * 116 + 2 * 48 }, // BBB has no bar yet: yesterday's close
-      { t: '2026-03-06 09:35:00', value: 15 * 118 + 2 * 46 },
-    ])
+  it('holds a flat line with a note when no history is known', () => {
+    const c = chartSeries('1M', [lot('NEW', 4, '2026-03-05', 25)], { quotes: {}, daily: {}, intraday: {} }, '2026-03-06')
+    expect(vals(c)).toEqual([100, 100])
+    expect(c.note).toMatch(/not available/)
+  })
+  it('builds the latest session from 5-minute bars, then the live price', () => {
+    const c = chartSeries('1D', holdings, prices, '2026-03-06', '2026-03-06 09:40:00')
+    expect(c.session).toBe('2026-03-06')
+    expect(c.baseline).toBe(15 * 115 + 2 * 48)
+    expect(vals(c)).toEqual([15 * 116 + 2 * 48, 15 * 118 + 2 * 46, 1890]) // BBB has no 09:30 bar: previous close
+  })
+  it('shows the last session on a weekend instead of a flat line', () => {
+    const closed = { ...prices, quotes: { AAA: { ...prices.quotes.AAA, open: false }, BBB: { ...prices.quotes.BBB, open: false } } }
+    const c = chartSeries('1D', holdings, closed, '2026-03-08', '2026-03-08 12:00:00')
+    expect(c.session).toBe('2026-03-06')
+    expect(c.points).toHaveLength(2)
+  })
+  it('joins the previous close to the latest price when there are no bars', () => {
+    const c = chartSeries('1D', holdings, { ...prices, intraday: {} }, '2026-03-06', '2026-03-06 11:00:00')
+    expect(c.points).toEqual([{ t: '2026-03-06 09:30:00', value: 1821 }, { t: '2026-03-06 11:00:00', value: 1890 }])
+    expect(c.note).not.toBeNull()
+  })
+})
+
+describe('range change', () => {
+  it('matches today and all-time figures', () => {
+    expect(rangeChange('1D', holdings, prices, '2026-03-06')).toEqual({ change: 69, pct: 69 / 1821 })
+    expect(rangeChange('All', holdings, prices, '2026-03-06').change).toBe(240)
+  })
+  it('measures lots held before the range from its first close, and newer lots from their buy price', () => {
+    // 1W from 03-04: AAA 10 from 108, AAA 5 from its buy price 110, BBB from 52 (carried to 03-04)
+    const r = rangeChange('1W', holdings, prices, '2026-03-11')
+    expect(r.change).toBe(10 * 12 + 5 * 10 + 2 * -7)
+    expect(r.pct).toBeCloseTo(156 / (1080 + 550 + 104), 10)
+  })
+})
+
+describe('per stock', () => {
+  it('sparkline is recent closes plus the live price', () => {
+    expect(sparkline('AAA', prices, '2026-03-06', 7)).toEqual([98, 102, 104, 108, 115, 120])
+    expect(sparkline('ZZZ', prices, '2026-03-06')).toEqual([])
+  })
+  it('ranges come from the quote, else from bars and closes', () => {
+    expect(dayRange('AAA', { ...prices, quotes: { AAA: { ...prices.quotes.AAA, dayLow: 1, dayHigh: 2 } } })).toEqual({ low: 1, high: 2 })
+    expect(dayRange('AAA', prices)).toEqual({ low: 116, high: 118 })
+    expect(yearRange('AAA', prices, '2026-03-06')).toEqual({ low: 98, high: 120 })
   })
 })
 

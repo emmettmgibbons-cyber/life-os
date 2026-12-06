@@ -4,7 +4,7 @@ import type { Quote, Series } from '../src/lib/portfolio.js'
 
 /**
  * Prices for everything the owner holds: a live quote, daily closes since the
- * first purchase, and 5-minute bars for the latest session.
+ * first purchase (and at least the past year), and 5-minute bars for the latest session.
  *
  * The free plan allows 8 lookups a minute and 800 a day, so answers are cached
  * per symbol in price_cache and at most 8 stale items are refreshed per call.
@@ -43,6 +43,13 @@ export async function GET(request: Request) {
   for (const r of c.data as Row[]) cache.set(`${r.kind}:${r.symbol}`, r)
 
   const now = Date.now()
+  // A year of closes before today (52-week range, and a real line even for a
+  // stock bought yesterday), reaching back further when bought earlier.
+  const yearAgo = back(new Date(now).toISOString().slice(0, 10), 400)
+  const historyFrom = (s: string) => {
+    const b = back(firstBuy.get(s)!, 10)
+    return b < yearAgo ? b : yearAgo
+  }
   const age = (r: Row | undefined) => (r ? now - Date.parse(r.fetched_at) : Infinity)
   const isMissing = (r: Row | undefined) => Boolean(r && (r.data as Missing).missing)
   const anyOpen = symbols.some((s) => (cache.get(`quote:${s}`)?.data as Quote | undefined)?.open)
@@ -56,10 +63,14 @@ export async function GET(request: Request) {
     const row = cache.get(`${kind}:${symbol}`)
     if (isMissing(row) ? age(row) > 24 * 60 * MIN : stale) jobs.push({ kind, symbol })
   }
-  for (const s of symbols) want('quote', s, age(cache.get(`quote:${s}`)) > quoteTtl)
+  // Quotes saved before company names and ranges were added count as stale.
+  for (const s of symbols) {
+    const row = cache.get(`quote:${s}`)
+    want('quote', s, age(row) > quoteTtl || Boolean(row && !isMissing(row) && !('name' in (row.data as object))))
+  }
   for (const s of symbols) {
     const row = cache.get(`daily:${s}`)
-    const covers = row && !isMissing(row) && (row.data as DailyData).from <= firstBuy.get(s)!
+    const covers = row && !isMissing(row) && (row.data as DailyData).from <= historyFrom(s)
     want('daily', s, !covers || age(row) > 12 * 60 * MIN)
   }
   for (const s of symbols) want('intraday', s, age(cache.get(`intraday:${s}`)) > intradayTtl)
@@ -73,7 +84,7 @@ export async function GET(request: Request) {
     const results = await Promise.allSettled(
       jobs.slice(0, PER_CALL).map(async ({ kind, symbol }) => {
         try {
-          const from = back(firstBuy.get(symbol)!, 10)
+          const from = historyFrom(symbol)
           const data = kind === 'quote' ? await fetchQuote(symbol) : kind === 'daily' ? ({ from, series: await fetchDaily(symbol, from) } satisfies DailyData) : await fetchIntraday(symbol)
           return { symbol, kind, data, fetched_at: new Date().toISOString() } as Row
         } catch (e) {

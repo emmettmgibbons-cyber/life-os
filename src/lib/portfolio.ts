@@ -2,14 +2,24 @@ import type { Holding, Income } from './types'
 
 /** [date or datetime, closing price], oldest first. */
 export type Series = [string, number][]
-export type Quote = { price: number; prevClose: number; at: string; open: boolean }
+export type Quote = {
+  price: number
+  prevClose: number
+  at: string
+  open: boolean
+  /** Company name and price ranges; absent in quotes saved by older versions. */
+  name?: string | null
+  dayLow?: number | null
+  dayHigh?: number | null
+  yearLow?: number | null
+  yearHigh?: number | null
+}
 export type Prices = {
   quotes: Record<string, Quote>
   daily: Record<string, Series>
   intraday: Record<string, Series>
 }
 export type Range = '1D' | '1W' | '1M' | '1Y' | 'All'
-export type Point = { t: string; value: number }
 
 export type Position = {
   ticker: string
@@ -104,62 +114,176 @@ function at(s: Series | undefined, t: string): number | null {
   return s[lo][1]
 }
 
-/**
- * Portfolio value on every trading day since the first purchase. Each lot counts
- * from its buy date, priced at that day's close (carried forward over gaps; the
- * buy price stands in until the first close is known). Today's live value is the
- * final point.
- */
-export function dailyHistory(holdings: Holding[], p: Prices, today: string): Point[] {
-  if (!holdings.length) return []
-  const first = holdings.reduce((d, h) => (h.buy_date < d ? h.buy_date : d), holdings[0].buy_date)
-  const days = new Set<string>()
-  for (const h of holdings) {
-    days.add(h.buy_date)
-    for (const [d] of p.daily[h.ticker] ?? []) if (d >= first && d < today) days.add(d)
-  }
-  days.delete(today)
-  const out: Point[] = [...days]
-    .filter((d) => d <= today)
-    .sort()
-    .map((d) => ({
-      t: d,
-      value: holdings.reduce((n, h) => (h.buy_date <= d ? n + h.shares * (at(p.daily[h.ticker], d) ?? h.buy_price) : n), 0),
-    }))
-  const live = holdings.reduce((n, h) => (h.buy_date <= today ? n + h.shares * (lastPrice(h.ticker, p) ?? h.buy_price) : n), 0)
-  out.push({ t: today, value: live })
-  return out
-}
-
-/** Portfolio value through the latest trading session, from 5-minute bars. */
-export function intradayHistory(holdings: Holding[], p: Prices): Point[] {
-  let day = ''
-  for (const h of holdings) {
-    const d = last(p.intraday[h.ticker])?.[0].slice(0, 10)
-    if (d && d > day) day = d
-  }
-  if (!day) return []
-  const times = new Set<string>()
-  for (const h of holdings) for (const [t] of p.intraday[h.ticker] ?? []) if (t.slice(0, 10) === day) times.add(t)
-  const lots = holdings.filter((h) => h.buy_date <= day)
-  return [...times].sort().map((t) => ({
-    t,
-    value: lots.reduce((n, h) => n + h.shares * (at(p.intraday[h.ticker], t) ?? at(p.daily[h.ticker], day) ?? p.quotes[h.ticker]?.prevClose ?? h.buy_price), 0),
-  }))
-}
-
 const shift = (day: string, days: number) => {
   const d = new Date(`${day}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() - days)
   return d.toISOString().slice(0, 10)
 }
 
-export function historyFor(range: Range, holdings: Holding[], p: Prices, today: string): Point[] {
-  if (range === '1D') return intradayHistory(holdings, p)
-  const all = dailyHistory(holdings, p, today)
-  if (range === 'All') return all
-  const from = shift(today, range === '1W' ? 7 : range === '1M' ? 30 : 365)
-  return all.filter((x) => x.t >= from)
+const firstBuy = (holdings: Holding[]) => holdings.reduce((d, h) => (h.buy_date < d ? h.buy_date : d), holdings[0].buy_date)
+
+/** First day a range covers. "All" starts at the first purchase, but always shows at least a month. */
+export function windowStart(range: Exclude<Range, '1D'>, holdings: Holding[], today: string): string {
+  if (range === 'All') {
+    const month = shift(today, 30)
+    const first = holdings.length ? firstBuy(holdings) : today
+    return first < month ? first : month
+  }
+  return shift(today, range === '1W' ? 7 : range === '1M' ? 30 : 365)
+}
+
+export type ChartPoint = { t: string; value: number; ghost?: boolean }
+export type Chart = {
+  points: ChartPoint[]
+  /** Index of the purchase point, when a dimmer pre-purchase line leads up to it. */
+  boughtAt: number | null
+  /** 1D: what today's holdings were worth at the previous close. */
+  baseline: number | null
+  /** 1D: the trading day shown (YYYY-MM-DD). */
+  session: string | null
+  /** Set when part of the line is a stand-in for missing prices. */
+  note: string | null
+}
+
+const lotValue = (h: Holding, p: Prices, d: string) => h.shares * (at(p.daily[h.ticker], d) ?? h.buy_price)
+const liveValue = (hs: Holding[], p: Prices) => hs.reduce((n, h) => n + h.shares * (lastPrice(h.ticker, p) ?? h.buy_price), 0)
+
+/**
+ * Value over a range from real daily closes. Each lot counts from its buy date.
+ * Days before the first purchase are drawn from the stock's own closes, as if
+ * the first lots had been held (`ghost`), so a recent purchase still has a line.
+ * Today's live value is the last point.
+ */
+export function chartSeries(range: Range, holdings: Holding[], p: Prices, today: string, liveStamp?: string): Chart {
+  if (!holdings.length) return { points: [], boughtAt: null, baseline: null, session: null, note: null }
+  if (range === '1D') return sessionChart(holdings, p, today, liveStamp)
+  const start = windowStart(range, holdings, today)
+  const first = firstBuy(holdings)
+  const firstLots = holdings.filter((h) => h.buy_date === first)
+  const days = new Set<string>()
+  for (const h of holdings) {
+    for (const [d] of p.daily[h.ticker] ?? []) if (d >= start && d < today) days.add(d)
+    if (h.buy_date >= start && h.buy_date < today) days.add(h.buy_date)
+  }
+  const points: ChartPoint[] = []
+  for (const d of [...days].sort()) {
+    if (d >= first) {
+      points.push({ t: d, value: holdings.reduce((n, h) => (h.buy_date <= d ? n + lotValue(h, p, d) : n), 0) })
+      continue
+    }
+    const closes = firstLots.map((h) => at(p.daily[h.ticker], d))
+    if (closes.every((c) => c !== null)) points.push({ t: d, value: firstLots.reduce((n, h, i) => n + h.shares * closes[i]!, 0), ghost: true })
+  }
+  points.push({
+    t: today,
+    value: liveValue(
+      holdings.filter((h) => h.buy_date <= today),
+      p,
+    ),
+  })
+  // With no closes known yet, the line is held flat at what is known.
+  if (points.length < 2) points.unshift({ t: start, value: points[0].value })
+  const note = holdings.some((h) => p.daily[h.ticker]?.length) ? null : 'Price history is not available yet.'
+  const owned = points.findIndex((x) => !x.ghost)
+  return { points, boughtAt: owned > 0 ? owned : null, baseline: null, session: null, note }
+}
+
+/** The close before `day`: the quote's previous close when it is for that day, else the daily series. */
+function closeBefore(h: Holding, p: Prices, day: string): number {
+  const q = p.quotes[h.ticker]
+  if (q && quoteDay(q) === day) return q.prevClose
+  return at(p.daily[h.ticker], shift(day, 1)) ?? h.buy_price
+}
+
+/**
+ * The latest trading session from 5-minute bars, for everything held now. When
+ * the market is closed this is the last session, not a flat line. A stock with
+ * no bar yet counts at its previous close.
+ */
+function sessionChart(holdings: Holding[], p: Prices, today: string, liveStamp?: string): Chart {
+  let day = ''
+  for (const h of holdings) {
+    const a = last(p.intraday[h.ticker])?.[0].slice(0, 10)
+    const b = quoteDay(p.quotes[h.ticker])
+    if (a && a > day) day = a
+    if (b && b > day) day = b
+  }
+  if (!day) day = holdings.reduce((d, h) => ((last(p.daily[h.ticker])?.[0] ?? '') > d ? last(p.daily[h.ticker])![0] : d), '') || today
+  const baseline = holdings.reduce((n, h) => n + h.shares * closeBefore(h, p, day), 0)
+  const live = liveValue(holdings, p)
+  const times = new Set<string>()
+  for (const h of holdings) for (const [t] of p.intraday[h.ticker] ?? []) if (t.slice(0, 10) === day) times.add(t)
+  if (!times.size) {
+    return {
+      points: [
+        { t: `${day} 09:30:00`, value: baseline },
+        { t: liveStamp && liveStamp.slice(0, 10) === day && liveStamp < `${day} 16:00:00` ? liveStamp : `${day} 16:00:00`, value: live },
+      ],
+      boughtAt: null,
+      baseline,
+      session: day,
+      note: 'Minute-by-minute prices are not available, so this joins the previous close to the latest price.',
+    }
+  }
+  const points: ChartPoint[] = [...times].sort().map((t) => ({
+    t,
+    value: holdings.reduce((n, h) => n + h.shares * (at(p.intraday[h.ticker], t) ?? closeBefore(h, p, day)), 0),
+  }))
+  const open = holdings.some((h) => p.quotes[h.ticker]?.open && quoteDay(p.quotes[h.ticker]) === day)
+  if (open && liveStamp && liveStamp > points[points.length - 1].t && liveStamp.slice(0, 10) === day) points.push({ t: liveStamp, value: live })
+  return { points, boughtAt: null, baseline, session: day, note: null }
+}
+
+/** Change in value over a range, leaving out money added by purchases inside it. */
+export function rangeChange(range: Range, holdings: Holding[], p: Prices, today: string): { change: number; pct: number | null } {
+  let change = 0
+  let base = 0
+  const start = range === '1D' ? '' : windowStart(range, holdings, today)
+  for (const h of holdings) {
+    if (h.buy_date > today) continue
+    if (range === '1D') {
+      const q = p.quotes[h.ticker]
+      if (!q || h.buy_date > quoteDay(q)!) continue
+      const from = h.buy_date === quoteDay(q) ? h.buy_price : q.prevClose
+      change += h.shares * (q.price - from)
+      base += h.shares * from
+      continue
+    }
+    const from = range !== 'All' && h.buy_date < start ? (at(p.daily[h.ticker], start) ?? h.buy_price) : h.buy_price
+    change += h.shares * ((lastPrice(h.ticker, p) ?? h.buy_price) - from)
+    base += h.shares * from
+  }
+  return { change, pct: base > 0 ? change / base : null }
+}
+
+/** Last `days` of daily closes plus the latest price, for a row sparkline. */
+export function sparkline(ticker: string, p: Prices, today: string, days = 30): number[] {
+  const from = shift(today, days)
+  const out = (p.daily[ticker] ?? []).filter(([d]) => d >= from && d < today).map(([, v]) => v)
+  const now = p.quotes[ticker]?.price
+  if (now !== undefined) out.push(now)
+  return out.length > 1 ? out : []
+}
+
+const span = (vals: number[]) => (vals.length ? { low: Math.min(...vals), high: Math.max(...vals) } : null)
+
+/** Today's low and high: from the quote, else from the session's bars. */
+export function dayRange(ticker: string, p: Prices): { low: number; high: number } | null {
+  const q = p.quotes[ticker]
+  if (q?.dayLow != null && q?.dayHigh != null) return { low: q.dayLow, high: q.dayHigh }
+  const bars = p.intraday[ticker] ?? []
+  const day = last(bars)?.[0].slice(0, 10)
+  return span(bars.filter(([t]) => t.slice(0, 10) === day).map(([, v]) => v))
+}
+
+/** 52-week low and high: from the quote, else from a year of closes. */
+export function yearRange(ticker: string, p: Prices, today: string): { low: number; high: number } | null {
+  const q = p.quotes[ticker]
+  if (q?.yearLow != null && q?.yearHigh != null) return { low: q.yearLow, high: q.yearHigh }
+  const from = shift(today, 365)
+  const vals = (p.daily[ticker] ?? []).filter(([d]) => d >= from).map(([, v]) => v)
+  if (q) vals.push(q.price)
+  return span(vals)
 }
 
 export type IncomeSummary = {

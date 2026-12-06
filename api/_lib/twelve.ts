@@ -38,12 +38,18 @@ export async function fetchQuote(symbol: string): Promise<Quote> {
   const price = num(q.close)
   if (price === null) throw new PriceError('other', 'Quote had no price.')
   const stamp = num(q.last_quote_at) ?? num(q.timestamp)
+  const year = q.fifty_two_week as Record<string, unknown> | undefined
   return {
     price,
     prevClose: num(q.previous_close) ?? price,
     // session date in the exchange's calendar; used to tell "today" from "yesterday"
     at: typeof q.datetime === 'string' ? q.datetime : new Date((stamp ?? Date.now() / 1000) * 1000).toISOString().slice(0, 10),
     open: q.is_market_open === true || q.is_market_open === 'true',
+    name: typeof q.name === 'string' && q.name ? q.name : null,
+    dayLow: num(q.low),
+    dayHigh: num(q.high),
+    yearLow: num(year?.low),
+    yearHigh: num(year?.high),
   }
 }
 
