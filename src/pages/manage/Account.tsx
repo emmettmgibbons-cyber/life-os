@@ -50,7 +50,15 @@ function Editable({ value, onSave, type = 'text', prefix, label }: { value: stri
       {error && <span className="text-[12px] text-neg">Not saved</span>}
       <div className="relative">
         {prefix && <span className="num pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{prefix}</span>}
-        <Input aria-label={label} type={type} min={type === 'number' ? 0 : undefined} step={type === 'number' ? 1 : undefined} value={v} onChange={(e) => setV(e.target.value)} className={cn('w-[200px]', type === 'number' && 'num', prefix && 'pl-6')} />
+        <Input
+          aria-label={label}
+          type={type}
+          min={type === 'number' ? 0 : undefined}
+          step={type === 'number' ? 1 : undefined}
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+          className={cn('w-[200px]', type === 'number' && 'num', prefix && 'pl-6')}
+        />
       </div>
     </>
   )
@@ -90,6 +98,29 @@ export function Account() {
 
   return (
     <>
+      <Section title="Dashboard">
+        <Row label="Savings goal" hint="Shown on the Dashboard. Progress counts your total made: stock gains plus all income. Leave empty for no goal.">
+          {settings.savings_goal === undefined ? (
+            <span className="max-w-[260px] text-right text-[12px] text-muted">
+              Turn this on by running <span className="num">supabase/migrations/2026-12-07_savings_goal.sql</span> in Supabase.
+            </span>
+          ) : (
+            <Editable
+              label="Savings goal in dollars"
+              type="number"
+              prefix="$"
+              value={settings.savings_goal === null ? '' : String(settings.savings_goal)}
+              onSave={async (v) => {
+                if (v === '') return saveSettings({ savings_goal: null })
+                const n = Number(v)
+                if (!(n > 0)) throw new Error('invalid')
+                await saveSettings({ savings_goal: Math.round(n * 100) / 100 })
+              }}
+            />
+          )}
+        </Row>
+      </Section>
+
       <Section title="AI assistant">
         <Row label="Budget" hint="The assistant on the Code page stops when its total spend reaches this amount.">
           <Editable

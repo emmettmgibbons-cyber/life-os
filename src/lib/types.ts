@@ -17,6 +17,8 @@ export type Settings = {
   display_name: string
   ai_budget_usd: number
   labels: Partial<Record<LabelKey, string>>
+  /** Dollars. null = no goal set; undefined = the column is not in the database yet. */
+  savings_goal?: number | null
   legacy: LegacyData | null
 }
 

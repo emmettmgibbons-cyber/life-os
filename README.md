@@ -63,6 +63,6 @@ If you connected Supabase through Vercel, the two Supabase rows are already ther
 
 ## Database
 
-`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables. For coach memory, run `supabase/migrations/2026-12-06_coach_memory.sql` the same way.
+`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables. For coach memory, run `supabase/migrations/2026-12-06_coach_memory.sql` the same way. For the Dashboard savings goal, run `supabase/migrations/2026-12-07_savings_goal.sql` the same way.
 
 On first sign-in the app creates your settings, the starter "In-Person Sales" skill branch, and copies anything the earlier browser-only version left in that browser into your account.

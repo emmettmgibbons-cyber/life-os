@@ -14,6 +14,9 @@ create table if not exists public.settings (
   updated_at timestamptz not null default now()
 );
 
+-- added later: an optional savings goal shown on the Dashboard
+alter table public.settings add column if not exists savings_goal numeric(14, 2) check (savings_goal > 0);
+
 create table if not exists public.holdings (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartSeries, dayRange, incomeSummary, positions, rangeChange, sparkline, summarize, yearRange, type Prices } from './portfolio'
+import { chartSeries, dayRange, incomeSummary, positions, rangeChange, salesSummary, sparkline, summarize, yearRange, type Prices } from './portfolio'
 import type { Holding, Income } from './types'
 
 const lot = (ticker: string, shares: number, buy_date: string, buy_price: number): Holding => ({ id: `${ticker}-${buy_date}`, ticker, shares, buy_date, buy_price })
@@ -12,11 +12,25 @@ const prices: Prices = {
     BBB: { price: 45, prevClose: 48, at: '2026-03-06 15:55:00', open: true },
   },
   daily: {
-    AAA: [['2026-02-27', 98], ['2026-03-02', 102], ['2026-03-03', 104], ['2026-03-04', 108], ['2026-03-05', 115]],
-    BBB: [['2026-03-02', 51], ['2026-03-03', 52], ['2026-03-05', 48]], // no bar on 03-04
+    AAA: [
+      ['2026-02-27', 98],
+      ['2026-03-02', 102],
+      ['2026-03-03', 104],
+      ['2026-03-04', 108],
+      ['2026-03-05', 115],
+    ],
+    BBB: [
+      ['2026-03-02', 51],
+      ['2026-03-03', 52],
+      ['2026-03-05', 48],
+    ], // no bar on 03-04
   },
   intraday: {
-    AAA: [['2026-03-05 15:55:00', 115], ['2026-03-06 09:30:00', 116], ['2026-03-06 09:35:00', 118]],
+    AAA: [
+      ['2026-03-05 15:55:00', 115],
+      ['2026-03-06 09:30:00', 116],
+      ['2026-03-06 09:35:00', 118],
+    ],
     BBB: [['2026-03-06 09:35:00', 46]],
   },
 }
@@ -82,7 +96,14 @@ describe('chart', () => {
   })
   it('draws a stock bought today from its real closes before the purchase', () => {
     const c = chartSeries('1W', [lot('AAA', 2, '2026-03-06', 119)], prices, '2026-03-06')
-    expect(c.points.map((x) => [x.value, Boolean(x.ghost)])).toEqual([[196, true], [204, true], [208, true], [216, true], [230, true], [240, false]])
+    expect(c.points.map((x) => [x.value, Boolean(x.ghost)])).toEqual([
+      [196, true],
+      [204, true],
+      [208, true],
+      [216, true],
+      [230, true],
+      [240, false],
+    ])
     expect(c.boughtAt).toBe(5)
   })
   it('holds a flat line with a note when no history is known', () => {
@@ -104,7 +125,10 @@ describe('chart', () => {
   })
   it('joins the previous close to the latest price when there are no bars', () => {
     const c = chartSeries('1D', holdings, { ...prices, intraday: {} }, '2026-03-06', '2026-03-06 11:00:00')
-    expect(c.points).toEqual([{ t: '2026-03-06 09:30:00', value: 1821 }, { t: '2026-03-06 11:00:00', value: 1890 }])
+    expect(c.points).toEqual([
+      { t: '2026-03-06 09:30:00', value: 1821 },
+      { t: '2026-03-06 11:00:00', value: 1890 },
+    ])
     expect(c.note).not.toBeNull()
   })
 })
@@ -147,5 +171,16 @@ describe('income', () => {
       { month: '2026-02', sale: 200, other: 0, total: 200 },
       { month: '2026-03', sale: 100, other: 50.5, total: 150.5 },
     ])
+  })
+})
+
+describe('salesSummary', () => {
+  const inc = (amount: number, date: string, kind: 'sale' | 'other' = 'sale') => ({ id: `${amount}${date}`, amount, date, kind, note: '' })
+  it('counts this month’s sales, their average and the biggest, ignoring other income', () => {
+    const s = salesSummary([inc(25, '2026-12-01'), inc(40, '2026-12-05'), inc(100, '2026-12-06', 'other'), inc(30, '2026-11-20'), inc(10, '2026-10-02')], '2026-12-07')
+    expect(s).toEqual({ count: 2, lastCount: 1, average: 32.5, biggest: 40, allTime: 4 })
+  })
+  it('has no average or biggest without sales this month, and handles January', () => {
+    expect(salesSummary([inc(25, '2025-12-31')], '2026-01-03')).toEqual({ count: 0, lastCount: 1, average: null, biggest: null, allTime: 1 })
   })
 })

@@ -21,7 +21,7 @@ type Data = Snapshot & {
   addIncome: (i: IncomeInput) => Promise<void>
   updateIncome: (id: string, i: IncomeInput) => Promise<void>
   deleteIncome: (id: string) => Promise<void>
-  saveSettings: (patch: Partial<Pick<Settings, 'display_name' | 'ai_budget_usd'>>) => Promise<void>
+  saveSettings: (patch: Partial<Pick<Settings, 'display_name' | 'ai_budget_usd' | 'savings_goal'>>) => Promise<void>
 }
 
 const EMPTY: Snapshot = { holdings: [], income: [], skills: [], settings: { display_name: '', ai_budget_usd: 100, labels: {}, legacy: null } }
@@ -47,6 +47,7 @@ const toSettings = (r: Record<string, unknown>): Settings => ({
   display_name: (r.display_name as string) ?? '',
   ai_budget_usd: num(r.ai_budget_usd),
   labels: (r.labels as Settings['labels']) ?? {},
+  savings_goal: 'savings_goal' in r ? (r.savings_goal === null ? null : num(r.savings_goal)) : undefined,
   legacy: (r.legacy as Settings['legacy']) ?? null,
 })
 

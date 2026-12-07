@@ -316,3 +316,33 @@ export function incomeSummary(income: Income[], today: string, months = 12): Inc
   const cur = by.get(now)!
   return { month: cur.total, allTime, monthSales: cur.sale, monthOther: cur.other, byMonth: [...by.values()] }
 }
+
+export type SalesSummary = {
+  /** Sales this calendar month. */
+  count: number
+  /** Sales last calendar month, for comparison. */
+  lastCount: number
+  /** Average sale this month, or null with no sales. */
+  average: number | null
+  /** Biggest single sale this month, or null with no sales. */
+  biggest: number | null
+  /** Sales ever. */
+  allTime: number
+}
+
+/** Income marked as a sale: how many this month, the average and the biggest. */
+export function salesSummary(income: Income[], today: string): SalesSummary {
+  const now = today.slice(0, 7)
+  const d = new Date(`${now}-01T00:00:00Z`)
+  d.setUTCMonth(d.getUTCMonth() - 1)
+  const prev = d.toISOString().slice(0, 7)
+  const sales = income.filter((i) => i.kind === 'sale')
+  const month = sales.filter((i) => i.date.slice(0, 7) === now).map((i) => i.amount)
+  return {
+    count: month.length,
+    lastCount: sales.filter((i) => i.date.slice(0, 7) === prev).length,
+    average: month.length ? month.reduce((n, v) => n + v, 0) / month.length : null,
+    biggest: month.length ? Math.max(...month) : null,
+    allTime: sales.length,
+  }
+}
