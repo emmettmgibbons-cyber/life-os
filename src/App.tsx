@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useHashRoute, type Route } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
 import { DataProvider } from './lib/data'
 import { PriceProvider } from './lib/prices'
 import { Dashboard } from './pages/Dashboard'
+import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
 import { Manage } from './pages/Manage'
 import { Menu, Nav, type NavLink } from './ui'
@@ -44,10 +45,23 @@ function Shell() {
 }
 
 /** Nothing renders behind this gate without a signed-in session. */
+function useWantsSignIn() {
+  const read = () => /^#\/?signin/.test(window.location.hash)
+  const [v, setV] = useState(read)
+  useEffect(() => {
+    const on = () => setV(read())
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  return v
+}
+
 function Gate() {
   const { session } = useAuth()
+  const wantsSignIn = useWantsSignIn()
   if (session === undefined) return <div className="fixed inset-0 bg-bg" />
-  if (!session) return <Login />
+  // visitors see the landing page; the owner signs in at #/signin
+  if (!session) return wantsSignIn ? <Login /> : <Landing />
   return (
     <DataProvider>
       <PriceProvider>

@@ -61,7 +61,11 @@ export function Login() {
           </Button>
         </form>
       </Card>
-      <p className="mt-5 text-center text-[12px] text-muted">Private. One account only.</p>
+      <p className="mt-5 text-center text-[12px] text-muted">
+        <a href="#/" className="rounded-[6px] transition-colors hover:text-text-2">
+          Back to the home page
+        </a>
+      </p>
     </Frame>
   )
 }
