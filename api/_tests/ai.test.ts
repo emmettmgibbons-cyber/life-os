@@ -53,7 +53,8 @@ function query(table: string) {
 }
 vi.mock('../_lib/auth.js', () => ({
   json: (body: unknown, status = 200) => new Response(JSON.stringify(body), { status }),
-  requireOwner: async () => ({ id: 'u1', email: 'o@example.com', db: { from: query } }),
+  requireAppOwner: async () => ({ id: 'u1', email: 'o@example.com', db: { from: query }, isOwner: true }),
+  adminDb: () => null,
 }))
 
 const script: { content: unknown[]; stop_reason: string }[] = []

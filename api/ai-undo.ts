@@ -1,10 +1,10 @@
-import { json, requireOwner } from './_lib/auth.js'
+import { json, requireAppOwner } from './_lib/auth.js'
 import type { State } from './_lib/skillOps.js'
 import { loadState, saveState } from './_lib/skillStore.js'
 
 /** Put the sales funnel and labels back to how they were before the coach's last applied change. */
 export async function POST(request: Request) {
-  const owner = await requireOwner(request)
+  const owner = await requireAppOwner(request)
   if (owner instanceof Response) return owner
   const last = await owner.db.from('ai_changes').select('id,summary,before').eq('undone', false).order('created_at', { ascending: false }).limit(1)
   if (last.error) return json({ error: 'Could not read the change history.' }, 500)

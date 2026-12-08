@@ -7,6 +7,8 @@ type Auth = {
   session: Session | null | undefined
   email: string
   signIn: (email: string, password: string) => Promise<string | null>
+  /** null when signed in straight away, 'confirm' when a confirmation email was sent, otherwise an error to show */
+  signUp: (email: string, password: string) => Promise<string | null>
   signOut: () => Promise<void>
 }
 
@@ -30,6 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (!error) return null
         return /invalid login/i.test(error.message) ? 'That email and password do not match.' : error.message
+      },
+      async signUp(email, password) {
+        if (password.length < 8) return 'Use at least 8 characters.'
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin } })
+        if (error) return /registered|exists/i.test(error.message) ? 'That email already has an account. Sign in instead.' : error.message
+        // With email confirmation on (Supabase's default) there is no session until the link is opened.
+        return data.session ? null : 'confirm'
       },
       async signOut() {
         await supabase.auth.signOut()

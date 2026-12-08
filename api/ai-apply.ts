@@ -1,4 +1,4 @@
-import { json, requireOwner } from './_lib/auth.js'
+import { json, requireAppOwner } from './_lib/auth.js'
 import { apply, type Diff, type Op, type State } from './_lib/skillOps.js'
 import { ctxFor, loadState, saveState } from './_lib/skillStore.js'
 
@@ -8,7 +8,7 @@ import { ctxFor, loadState, saveState } from './_lib/skillStore.js'
  * outside the coach's tool list can be written. No model is called.
  */
 export async function POST(request: Request) {
-  const owner = await requireOwner(request)
+  const owner = await requireAppOwner(request)
   if (owner instanceof Response) return owner
   const body = (await request.json().catch(() => null)) as { ops?: unknown; today?: unknown } | null
   const ops = (Array.isArray(body?.ops) ? body.ops : []) as Op[]

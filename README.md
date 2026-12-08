@@ -1,6 +1,6 @@
 # Life OS
 
-A calm, private dashboard for one person: what your stocks are worth, what you have earned, and a map of the skills you are building.
+A calm, private dashboard, sold as a monthly subscription: what your stocks are worth, what you have earned, and a map of the skills you are building.
 
 React + Vite + TypeScript + Tailwind v4 in the browser, Supabase for sign-in and storage, and a few small server routes (Vercel functions in `api/`) for stock prices and the in-app assistant. API keys live only on the server.
 
@@ -57,12 +57,14 @@ The dev server serves the `api/` routes too. `npm test` runs the tests; `npm run
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | browser and server | Supabase: Project Settings, API Keys, publishable key (`sb_publishable_…`) |
 | `TWELVE_DATA_API_KEY` | server only | twelvedata.com: sign up, then Dashboard, API Keys |
 | `ANTHROPIC_API_KEY` | server only | platform.claude.com: Settings, API Keys |
-| `OWNER_EMAIL` | server only | your sign-in email; only that account can use the server routes |
+| `OWNER_EMAIL` | server only | your sign-in email; that account never needs a subscription and is the only one with the Code page and AI coach |
+| `SUPABASE_SECRET_KEY` | server only | Supabase: Project Settings, API Keys, secret key (`sb_secret_…`); billing, shared price cache, usage counts |
+| `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | server only | Stripe; see [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md) |
 
-If you connected Supabase through Vercel, the two Supabase rows are already there under Vercel's names (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`); the app reads those too. The publishable key is safe in the browser because every table is locked by row level security to its owner. Never put the Supabase secret key (`sb_secret_…`) anywhere in this project.
+If you connected Supabase through Vercel, the two Supabase rows are already there under Vercel's names (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`); the app reads those too. The publishable key is safe in the browser because every table is locked by row level security to its owner. The Supabase secret key (`sb_secret_…`) goes only in the server setting `SUPABASE_SECRET_KEY`, never in a `VITE_` or `NEXT_PUBLIC_` name and never in the code.
 
 ## Database
 
-`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables. For coach memory, run `supabase/migrations/2026-12-06_coach_memory.sql` the same way. For the Dashboard savings goal, run `supabase/migrations/2026-12-07_savings_goal.sql` the same way.
+`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables. For coach memory, run `supabase/migrations/2026-12-06_coach_memory.sql` the same way. For the Dashboard savings goal, run `supabase/migrations/2026-12-07_savings_goal.sql` the same way. For subscriptions, run `supabase/migrations/2026-12-09_subscriptions.sql` the same way, then follow [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md).
 
 On first sign-in the app creates your settings, the starter "In-Person Sales" skill branch, and copies anything the earlier browser-only version left in that browser into your account.

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
+import { fmtDate, useBilling } from '../../lib/billing'
 import { useData } from '../../lib/data'
 import { cn } from '../../lib/cn'
 import { Button, Input } from '../../ui'
@@ -64,7 +65,7 @@ function Editable({ value, onSave, type = 'text', prefix, label }: { value: stri
   )
 }
 
-type Status = { anthropic: boolean; prices: boolean; ownerLock: boolean }
+type Status = { owner: boolean; anthropic?: boolean; prices?: boolean; serverKey?: boolean; stripe?: boolean; webhook?: boolean }
 
 function KeyStatus({ on, pending }: { on: boolean | undefined; pending: boolean }) {
   const unknown = pending || on === undefined
@@ -86,6 +87,23 @@ export function Account() {
     api<Status>('status').then(setStatus, () => setStatusError(true))
   }, [])
   const pending = !status && !statusError
+  const { billing, go } = useBilling()
+  const [billingError, setBillingError] = useState<string | null>(null)
+  const owner = Boolean(billing?.owner)
+
+  const planText = !billing
+    ? ''
+    : billing.plan === 'owner'
+      ? 'Owner account: no subscription needed.'
+      : billing.plan === 'trialing'
+        ? `Free trial until ${fmtDate(billing.trialEnd)}.${billing.cancelAtPeriodEnd ? ' Ends then: it will not renew.' : billing.price ? ` Then ${billing.price}.` : ''}`
+        : billing.plan === 'active'
+          ? billing.cancelAtPeriodEnd
+            ? `Cancelled. Access until ${fmtDate(billing.periodEnd)}.`
+            : `Active. Renews ${fmtDate(billing.periodEnd)}${billing.price ? ` at ${billing.price}` : ''}.`
+          : billing.plan === 'past_due'
+            ? 'Your last payment failed. Update your card to keep access.'
+            : 'No active subscription.'
 
   const exportLegacy = () => {
     const blob = new Blob([JSON.stringify(settings.legacy, null, 2)], { type: 'application/json' })
@@ -121,6 +139,16 @@ export function Account() {
         </Row>
       </Section>
 
+      <Section title="Subscription">
+        <Row label="Plan" hint={planText}>
+          {billing?.hasCustomer && billing.open && (
+            <Button onClick={async () => setBillingError(await go('portal'))}>Manage billing</Button>
+          )}
+          {billingError && <span className="text-[12px] text-neg">{billingError}</span>}
+        </Row>
+      </Section>
+
+      {owner && (
       <Section title="AI assistant">
         <Row label="Budget" hint="The assistant on the Code page stops when its total spend reaches this amount.">
           <Editable
@@ -147,6 +175,21 @@ export function Account() {
           </Row>
         )}
       </Section>
+      )}
+
+      {owner && (
+        <Section title="Subscriptions (owner only)">
+          <Row label="Supabase secret key" hint="SUPABASE_SECRET_KEY, server only. Needed for billing and shared stock prices.">
+            <KeyStatus on={status?.serverKey} pending={pending} />
+          </Row>
+          <Row label="Stripe key and price" hint="STRIPE_SECRET_KEY and STRIPE_PRICE_ID.">
+            <KeyStatus on={status?.stripe} pending={pending} />
+          </Row>
+          <Row label="Stripe webhook" hint="STRIPE_WEBHOOK_SECRET, for /api/stripe-webhook.">
+            <KeyStatus on={status?.webhook} pending={pending} />
+          </Row>
+        </Section>
+      )}
 
       <Section title="Account">
         <Row label="Name">

@@ -1,8 +1,10 @@
 -- Life OS database. Paste this whole file into Supabase > SQL Editor and press Run.
 -- Safe to run more than once.
 --
--- Single-user app: every table has row level security, and every row belongs to
--- the signed-in owner (user_id = auth.uid()). Nobody else can read or write.
+-- Every table has row level security, and every row belongs to the signed-in
+-- user (user_id = auth.uid()). Nobody else can read or write it.
+-- After this file, run supabase/migrations/2026-12-09_subscriptions.sql (billing,
+-- the shared price cache, and AI usage made server-only).
 
 create table if not exists public.settings (
   user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -113,16 +115,6 @@ create table if not exists public.ai_changes (
   undone boolean not null default false
 );
 
--- cached market data (quotes, daily history, intraday) so the price API is called rarely
-create table if not exists public.price_cache (
-  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  symbol text not null,
-  kind text not null check (kind in ('quote', 'daily', 'intraday')),
-  data jsonb not null,
-  fetched_at timestamptz not null default now(),
-  primary key (user_id, symbol, kind)
-);
-
 create index if not exists holdings_user_idx on public.holdings (user_id);
 create index if not exists income_user_date_idx on public.income (user_id, date desc);
 create index if not exists skill_nodes_user_idx on public.skill_nodes (user_id);
@@ -141,7 +133,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['settings', 'holdings', 'income', 'skill_nodes', 'ai_usage', 'ai_changes', 'price_cache', 'funnel_stages', 'funnel_skills', 'funnel_lines', 'funnel_notes']
+  foreach t in array array['settings', 'holdings', 'income', 'skill_nodes', 'ai_changes', 'funnel_stages', 'funnel_skills', 'funnel_lines', 'funnel_notes']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('alter table public.%I force row level security', t);
@@ -154,6 +146,15 @@ begin
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end $$;
+
+-- AI usage is recorded by the server only (with the secret key); users can read their own.
+alter table public.ai_usage enable row level security;
+alter table public.ai_usage force row level security;
+drop policy if exists owner_only on public.ai_usage;
+drop policy if exists read_own on public.ai_usage;
+create policy read_own on public.ai_usage for select to authenticated using ((select auth.uid()) = user_id);
+revoke all on public.ai_usage from anon, authenticated;
+grant select on public.ai_usage to authenticated;
 
 notify pgrst, 'reload schema';
 

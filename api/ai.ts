@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { json, requireOwner, type Owner } from './_lib/auth.js'
+import { adminDb, json, requireAppOwner, type Owner } from './_lib/auth.js'
 import { costUsd, MODEL } from './_lib/pricing.js'
 import { apply, describe, TOOLS, type Diff, type Op, type State } from './_lib/skillOps.js'
 import { ctxFor, loadState, NotSetUp } from './_lib/skillStore.js'
@@ -73,7 +73,7 @@ async function summary(owner: Owner) {
 }
 
 export async function GET(request: Request) {
-  const owner = await requireOwner(request)
+  const owner = await requireAppOwner(request)
   if (owner instanceof Response) return owner
   try {
     return json(await summary(owner))
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const owner = await requireOwner(request)
+  const owner = await requireAppOwner(request)
   if (owner instanceof Response) return owner
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'The assistant is not set up yet: ANTHROPIC_API_KEY is missing on the server.' }, 503)
 
@@ -154,7 +154,8 @@ export async function POST(request: Request) {
 
   // Tokens already used are recorded even when the request failed part-way.
   const cost = costUsd(inputTokens, outputTokens)
-  if (inputTokens || outputTokens) await owner.db.from('ai_usage').insert({ user_id: owner.id, model: MODEL, input_tokens: inputTokens, output_tokens: outputTokens, cost_usd: cost })
+  // Recorded with the server key: users can read their usage but not change it.
+  if (inputTokens || outputTokens) await (adminDb() ?? owner.db).from('ai_usage').insert({ user_id: owner.id, model: MODEL, input_tokens: inputTokens, output_tokens: outputTokens, cost_usd: cost })
 
   const usage = await summary(owner).catch(() => null)
   if (failure) return json({ error: failure, usage }, 502)
