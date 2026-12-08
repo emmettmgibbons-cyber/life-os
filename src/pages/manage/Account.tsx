@@ -64,7 +64,7 @@ function Editable({ value, onSave, type = 'text', prefix, label }: { value: stri
   )
 }
 
-type Status = { anthropic: boolean; prices: boolean; ownerLock: boolean }
+type Status = { prices: boolean; ownerLock: boolean }
 
 function KeyStatus({ on, pending }: { on: boolean | undefined; pending: boolean }) {
   const unknown = pending || on === undefined
@@ -121,23 +121,7 @@ export function Account() {
         </Row>
       </Section>
 
-      <Section title="AI assistant">
-        <Row label="Budget" hint="The assistant on the Code page stops when its total spend reaches this amount.">
-          <Editable
-            label="AI budget in dollars"
-            type="number"
-            prefix="$"
-            value={String(settings.ai_budget_usd)}
-            onSave={async (v) => {
-              const n = Number(v)
-              if (!(n >= 0)) throw new Error('invalid')
-              await saveSettings({ ai_budget_usd: Math.round(n * 100) / 100 })
-            }}
-          />
-        </Row>
-        <Row label="Anthropic API key" hint="Stored on the server as ANTHROPIC_API_KEY. Never sent to the browser.">
-          <KeyStatus on={status?.anthropic} pending={pending} />
-        </Row>
+      <Section title="Server">
         <Row label="Stock price API key" hint="Stored on the server as TWELVE_DATA_API_KEY.">
           <KeyStatus on={status?.prices} pending={pending} />
         </Row>

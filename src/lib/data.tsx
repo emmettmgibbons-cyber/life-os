@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from './auth'
 import { mergeLegacy, readLocalLegacy } from './migrate'
 import { supabase } from './supabase'
-import type { Holding, Income, Settings, SkillNode } from './types'
+import type { Holding, Income, Settings } from './types'
 
-type Snapshot = { holdings: Holding[]; income: Income[]; skills: SkillNode[]; settings: Settings }
+type Snapshot = { holdings: Holding[]; income: Income[]; settings: Settings }
 type HoldingInput = Omit<Holding, 'id'>
 type IncomeInput = Omit<Income, 'id'>
 
@@ -21,31 +21,18 @@ type Data = Snapshot & {
   addIncome: (i: IncomeInput) => Promise<void>
   updateIncome: (id: string, i: IncomeInput) => Promise<void>
   deleteIncome: (id: string) => Promise<void>
-  saveSettings: (patch: Partial<Pick<Settings, 'display_name' | 'ai_budget_usd' | 'savings_goal'>>) => Promise<void>
+  saveSettings: (patch: Partial<Pick<Settings, 'display_name' | 'savings_goal'>>) => Promise<void>
 }
 
-const EMPTY: Snapshot = { holdings: [], income: [], skills: [], settings: { display_name: '', ai_budget_usd: 100, labels: {}, legacy: null } }
+const EMPTY: Snapshot = { holdings: [], income: [], settings: { display_name: '', labels: {}, legacy: null } }
 const CACHE = 'life-os:cache:v2'
 const Ctx = createContext<Data | null>(null)
-
-/** The one starter branch. Everything else is added by the owner. */
-const STARTER: { name: string; description: string; children: { name: string; description: string }[] } = {
-  name: 'In-Person Sales',
-  description: 'Selling face to face, from first hello to signed deal.',
-  children: [
-    { name: 'Opening', description: 'Start a conversation with a stranger and earn the next minute.' },
-    { name: 'Building rapport', description: 'Find common ground and make the other person feel heard.' },
-    { name: 'Handling objections', description: 'Stay calm, find the real concern, and answer it.' },
-    { name: 'Closing', description: 'Ask for the decision clearly and at the right moment.' },
-  ],
-}
 
 const num = (v: unknown) => Number(v)
 const toHolding = (r: Record<string, unknown>): Holding => ({ id: r.id as string, ticker: r.ticker as string, shares: num(r.shares), buy_date: r.buy_date as string, buy_price: num(r.buy_price) })
 const toIncome = (r: Record<string, unknown>): Income => ({ id: r.id as string, amount: num(r.amount), date: r.date as string, kind: r.kind as Income['kind'], note: (r.note as string) ?? '' })
 const toSettings = (r: Record<string, unknown>): Settings => ({
   display_name: (r.display_name as string) ?? '',
-  ai_budget_usd: num(r.ai_budget_usd),
   labels: (r.labels as Settings['labels']) ?? {},
   savings_goal: 'savings_goal' in r ? (r.savings_goal === null ? null : num(r.savings_goal)) : undefined,
   legacy: (r.legacy as Settings['legacy']) ?? null,
@@ -64,17 +51,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const loading = useRef<Promise<void> | null>(null)
 
-  /** First sign-in: create the settings row, the starter skill branch, and carry over old data. */
+  /** First sign-in: create the settings row and carry over old data. */
   const bootstrap = useCallback(async (existing: Record<string, unknown> | null): Promise<Record<string, unknown>> => {
     const local = readLocalLegacy()
     if (!existing) {
       const legacy = local ? mergeLegacy(null, local.data) : null
       const { data, error: e } = await supabase.from('settings').insert({ display_name: local?.name ?? '', legacy }).select().single()
       fail(e)
-      const root = await supabase.from('skill_nodes').insert({ name: STARTER.name, description: STARTER.description, status: 'in_progress', sort: 0 }).select('id').single()
-      fail(root.error)
-      const kids = await supabase.from('skill_nodes').insert(STARTER.children.map((c, i) => ({ ...c, parent_id: root.data.id, sort: i })))
-      fail(kids.error)
       return data
     }
     if (local) {
@@ -93,20 +76,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (loading.current) return loading.current
     loading.current = (async () => {
       try {
-        const [s, h, i, k] = await Promise.all([
+        const [s, h, i] = await Promise.all([
           supabase.from('settings').select('*').maybeSingle(),
           supabase.from('holdings').select('*').order('buy_date', { ascending: true }),
           supabase.from('income').select('*').order('date', { ascending: false }),
-          supabase.from('skill_nodes').select('*').order('sort', { ascending: true }),
         ])
         fail(s.error)
         fail(h.error)
         fail(i.error)
-        fail(k.error)
         const settingsRow = await bootstrap(s.data)
-        // a brand-new account has just been given its starter branch: read it back
-        const skills = s.data ? k.data! : (await supabase.from('skill_nodes').select('*').order('sort', { ascending: true })).data ?? []
-        const next: Snapshot = { settings: toSettings(settingsRow), holdings: h.data!.map(toHolding), income: i.data!.map(toIncome), skills: skills as SkillNode[] }
+        const next: Snapshot = { settings: toSettings(settingsRow), holdings: h.data!.map(toHolding), income: i.data!.map(toIncome) }
         setSnap(next)
         setStale(false)
         setError(null)
@@ -120,7 +99,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         try {
           const cached = JSON.parse(localStorage.getItem(CACHE) ?? 'null')
           if (cached?.uid === uid) {
-            setSnap({ holdings: cached.holdings, income: cached.income, skills: cached.skills, settings: cached.settings })
+            setSnap({ holdings: cached.holdings, income: cached.income, settings: cached.settings })
             setStale(true)
           }
         } catch {
