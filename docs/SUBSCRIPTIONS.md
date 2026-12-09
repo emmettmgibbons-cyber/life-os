@@ -2,13 +2,11 @@
 
 Anyone can now create an account. After signing up they see a paywall with one monthly plan and a free trial (7 days by default, once per account). They pay through Stripe Checkout, manage their card or cancel in the Stripe Customer Portal, and Stripe tells the app about every change through a webhook. Your own account (`OWNER_EMAIL`) never pays.
 
-The AI sales coach is not part of the subscription: only your account can use it, so subscribers never cost you AI money. The Code page (sales funnel, coach, source viewer) is hidden from subscribers.
-
 ## Set it up (about 20 minutes)
 
 Do these in order. Nothing changes for subscribers until step 5.
 
-1. **Database.** In Supabase, SQL Editor, New query: paste `supabase/migrations/2026-12-09_subscriptions.sql` and Run. It adds `billing`, a shared `market_cache` for stock prices, a `price_lookups` counter, and makes AI usage server-only. It drops the old per-user `price_cache` (prices are fetched again on the next visit).
+1. **Database.** In Supabase, SQL Editor, New query: paste `supabase/migrations/2026-12-09_subscriptions.sql` and Run. It adds `billing`, a shared `market_cache` for stock prices and a `price_lookups` counter. It drops the old per-user `price_cache` (prices are fetched again on the next visit).
 2. **Supabase secret key.** Supabase, Project Settings, API Keys, create a secret key (`sb_secret_…`). Add it in Vercel as `SUPABASE_SECRET_KEY` (server only, never `VITE_` or `NEXT_PUBLIC_`).
 3. **Sign-ups.** Supabase, Authentication, Sign In / Providers: make sure "Allow new users to sign up" is on. Keep "Confirm email" on. Under URL Configuration set the Site URL to your live address so the confirmation link comes back to the app. Supabase's built-in email sender is limited to a few emails an hour; before launching, connect your own SMTP (for example Resend) under Authentication, Emails.
 4. **Stripe.** Start in a Stripe sandbox, then repeat in live mode.

@@ -11,14 +11,13 @@ export const supabaseUrl = () => {
   return e.VITE_SUPABASE_URL || e.NEXT_PUBLIC_SUPABASE_URL || e.SUPABASE_URL
 }
 
-/** The app owner's email (OWNER_EMAIL). That account never needs a subscription and is the only one that can use the AI coach. */
+/** The app owner's email (OWNER_EMAIL). That account never needs a subscription and sees the server settings. */
 export const ownerEmail = () => process.env.OWNER_EMAIL?.trim().toLowerCase() || null
 
 /**
  * Every server route starts here. The caller must send their Supabase session
  * token; we check it with Supabase. Any signed-in user gets through: what they
- * may use is decided by their plan (see billing.ts) and, for the AI coach, by
- * requireAppOwner below.
+ * may use is decided by their plan (see billing.ts).
  */
 export async function requireUser(request: Request): Promise<Owner | Response> {
   const e = process.env
@@ -32,14 +31,6 @@ export async function requireUser(request: Request): Promise<Owner | Response> {
   if (error || !data.user?.email) return json({ error: 'Your session has expired. Sign in again.' }, 401)
   const owner = ownerEmail()
   return { id: data.user.id, email: data.user.email, db, isOwner: Boolean(owner && data.user.email.toLowerCase() === owner) }
-}
-
-/** The AI coach is not part of the subscription: only the app owner (OWNER_EMAIL) can use it, so subscribers never run up AI costs. */
-export async function requireAppOwner(request: Request): Promise<Owner | Response> {
-  const user = await requireUser(request)
-  if (user instanceof Response) return user
-  if (!user.isOwner) return json({ error: 'The AI coach is not available on this account.' }, 403)
-  return user
 }
 
 /** Server-only client that bypasses row level security. Used for billing, the shared price cache and usage counters. */

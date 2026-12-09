@@ -8,7 +8,6 @@ export async function GET(request: Request) {
   if (!user.isOwner) return json({ owner: false })
   return json({
     owner: true,
-    anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
     prices: Boolean(process.env.TWELVE_DATA_API_KEY),
     serverKey: Boolean(adminDb()),
     stripe: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_ID),

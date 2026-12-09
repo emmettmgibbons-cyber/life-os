@@ -59,10 +59,4 @@ end $$;
 -- The old per-user price cache is replaced by market_cache.
 drop table if exists public.price_cache;
 
--- AI usage is now recorded by the server only, so it cannot be edited from the browser.
-drop policy if exists owner_only on public.ai_usage;
-drop policy if exists read_own on public.ai_usage;
-create policy read_own on public.ai_usage for select to authenticated using ((select auth.uid()) = user_id);
-revoke insert, update, delete on public.ai_usage from authenticated;
-
 notify pgrst, 'reload schema';

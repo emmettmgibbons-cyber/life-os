@@ -65,7 +65,7 @@ function Editable({ value, onSave, type = 'text', prefix, label }: { value: stri
   )
 }
 
-type Status = { owner: boolean; anthropic?: boolean; prices?: boolean; serverKey?: boolean; stripe?: boolean; webhook?: boolean }
+type Status = { owner: boolean; prices?: boolean; serverKey?: boolean; stripe?: boolean; webhook?: boolean }
 
 function KeyStatus({ on, pending }: { on: boolean | undefined; pending: boolean }) {
   const unknown = pending || on === undefined
@@ -149,23 +149,7 @@ export function Account() {
       </Section>
 
       {owner && (
-      <Section title="AI assistant">
-        <Row label="Budget" hint="The assistant on the Code page stops when its total spend reaches this amount.">
-          <Editable
-            label="AI budget in dollars"
-            type="number"
-            prefix="$"
-            value={String(settings.ai_budget_usd)}
-            onSave={async (v) => {
-              const n = Number(v)
-              if (!(n >= 0)) throw new Error('invalid')
-              await saveSettings({ ai_budget_usd: Math.round(n * 100) / 100 })
-            }}
-          />
-        </Row>
-        <Row label="Anthropic API key" hint="Stored on the server as ANTHROPIC_API_KEY. Never sent to the browser.">
-          <KeyStatus on={status?.anthropic} pending={pending} />
-        </Row>
+      <Section title="Server (only you see this)">
         <Row label="Stock price API key" hint="Stored on the server as TWELVE_DATA_API_KEY.">
           <KeyStatus on={status?.prices} pending={pending} />
         </Row>
@@ -174,11 +158,6 @@ export function Account() {
             <span className="text-[13px] text-muted">Unavailable</span>
           </Row>
         )}
-      </Section>
-      )}
-
-      {owner && (
-        <Section title="Subscriptions (owner only)">
           <Row label="Supabase secret key" hint="SUPABASE_SECRET_KEY, server only. Needed for billing and shared stock prices.">
             <KeyStatus on={status?.serverKey} pending={pending} />
           </Row>
@@ -188,7 +167,7 @@ export function Account() {
           <Row label="Stripe webhook" hint="STRIPE_WEBHOOK_SECRET, for /api/stripe-webhook.">
             <KeyStatus on={status?.webhook} pending={pending} />
           </Row>
-        </Section>
+      </Section>
       )}
 
       <Section title="Account">

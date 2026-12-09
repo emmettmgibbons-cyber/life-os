@@ -5,7 +5,7 @@ export type Billing = {
   access: boolean
   /** 'owner', 'none', or Stripe's subscription status (trialing, active, past_due, canceled, …) */
   plan: string
-  /** the app owner (OWNER_EMAIL): never pays, and the only account with the Code page and AI coach */
+  /** the app owner (OWNER_EMAIL): never pays, and sees the server settings */
   owner: boolean
   /** subscriptions can be bought */
   open: boolean
