@@ -1,31 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = { symbol: string; kind: string; data: unknown; fetched_at: string }
-const state = { holdings: [] as { ticker: string; buy_date: string }[], cache: [] as Row[] }
+const state = { holdings: [] as { ticker: string; buy_date: string }[], cache: [] as Row[], lookups: [] as { user_id: string; day: string; count: number }[], access: true, isOwner: false }
 
-// A minimal stand-in for the user-scoped database client.
+// Minimal stand-ins for the user's database client (holdings) and the server client (shared cache, lookup counts).
 const db = {
+  from: () => ({ select: async () => ({ data: state.holdings, error: null }) }),
+}
+const admin = {
   from: (table: string) => ({
-    select: async () => ({ data: table === 'holdings' ? state.holdings : state.cache, error: null }),
-    upsert: async (rows: Row[]) => {
-      for (const r of rows) {
+    select: () =>
+      table === 'market_cache'
+        ? { in: async (_: string, symbols: string[]) => ({ data: state.cache.filter((r) => symbols.includes(r.symbol)), error: null }) }
+        : { eq: async (_: string, day: string) => ({ data: state.lookups.filter((r) => r.day === day), error: null }) },
+    upsert: async (rows: Row[] | { user_id: string; day: string; count: number }) => {
+      if (table === 'price_lookups') {
+        const r = rows as { user_id: string; day: string; count: number }
+        state.lookups = [...state.lookups.filter((x) => !(x.user_id === r.user_id && x.day === r.day)), r]
+        return { error: null }
+      }
+      for (const r of rows as Row[]) {
         state.cache = state.cache.filter((x) => !(x.symbol === r.symbol && x.kind === r.kind))
         state.cache.push({ symbol: r.symbol, kind: r.kind, data: r.data, fetched_at: r.fetched_at })
       }
       return { error: null }
     },
-    delete: () => ({
-      in: async (_: string, symbols: string[]) => {
-        state.cache = state.cache.filter((x) => !symbols.includes(x.symbol))
-        return { error: null }
-      },
-    }),
   }),
 }
 vi.mock('../_lib/auth.js', () => ({
   json: (body: unknown, status = 200) => new Response(JSON.stringify(body), { status }),
-  requireOwner: async () => ({ id: 'u1', email: 'o@example.com', db }),
+  requireUser: async () => ({ id: 'u1', email: 'o@example.com', db, isOwner: state.isOwner }),
+  adminDb: () => admin,
 }))
+vi.mock('../_lib/billing.js', () => ({ getAccess: async () => ({ access: state.access }) }))
 
 import { GET } from '../prices'
 
@@ -51,6 +58,9 @@ const get = async () => (await GET(new Request('http://x/api/prices'))).json()
 beforeEach(() => {
   state.holdings = [{ ticker: 'AAA', buy_date: '2026-03-02' }]
   state.cache = []
+  state.lookups = []
+  state.access = true
+  state.isOwner = false
   calls.length = 0
   starts.length = 0
   fail = null
@@ -116,15 +126,50 @@ describe('GET /api/prices', () => {
     expect(calls).toEqual([])
   })
 
-  it('refetches history when an earlier purchase is added, and drops sold symbols', async () => {
+  it('refetches history when an earlier purchase is added', async () => {
     await get()
     calls.length = 0
     state.holdings = [{ ticker: 'AAA', buy_date: '2025-01-01' }]
     await get()
     expect(calls).toEqual(['/time_series:AAA:1day'])
-    state.holdings = []
+  })
+
+  it('shares cached prices between users', async () => {
     await get()
-    expect(state.cache).toEqual([])
+    calls.length = 0
+    state.lookups = []
+    const b = await get()
+    expect(calls).toEqual([])
+    expect(b.quotes.AAA.price).toBe(120.5)
+  })
+
+  it('needs a subscription', async () => {
+    state.access = false
+    const res = await GET(new Request('http://x/api/prices'))
+    expect(res.status).toBe(402)
+    expect(calls).toEqual([])
+  })
+
+  it('stops looking up once the user has used their daily lookups, and serves the cache', async () => {
+    state.lookups = [{ user_id: 'u1', day: new Date().toISOString().slice(0, 10), count: 120 }]
+    const a = await get()
+    expect(calls).toEqual([])
+    expect(a).toMatchObject({ delayed: true, reason: 'limit', pending: false })
+  })
+
+  it('stops for everyone once the whole app is near the daily allowance', async () => {
+    state.lookups = [{ user_id: 'someone-else', day: new Date().toISOString().slice(0, 10), count: 760 }]
+    state.isOwner = true
+    const a = await get()
+    expect(calls).toEqual([])
+    expect(a.reason).toBe('limit')
+  })
+
+  it('counts lookups per user and caps how many tickers a subscriber tracks', async () => {
+    state.holdings = 'ABCDEFGHIJKL'.split('').map((ticker) => ({ ticker, buy_date: '2026-03-02' }))
+    const a = await get()
+    expect(a.capped).toEqual(['K', 'L'])
+    expect(state.lookups[0].count).toBe(8)
   })
 
   it('answers with cached data and delayed when no key is set', async () => {

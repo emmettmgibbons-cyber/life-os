@@ -255,6 +255,7 @@ export function Dashboard() {
           <Holdings pos={pos} total={sum.value} picked={selected?.ticker ?? null} onPick={toggle} name={name} spark={(t) => sparkline(t, prices, day)} />
         )}
         {prices.unknown.length > 0 && <p className="border-t border-line px-5 py-3 text-[12px] text-muted sm:px-6">No price found for {prices.unknown.join(', ')}. Shown at what you paid.</p>}
+        {prices.capped.length > 0 && <p className="border-t border-line px-5 py-3 text-[12px] text-muted sm:px-6">Your plan includes live prices for a limited number of tickers. {prices.capped.join(', ')} {prices.capped.length === 1 ? 'is' : 'are'} shown at what you paid.</p>}
       </Panel>
 
       <div className="grid gap-[var(--gap)] md:grid-cols-2">

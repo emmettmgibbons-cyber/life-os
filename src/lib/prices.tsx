@@ -6,6 +6,8 @@ import type { Prices } from './portfolio'
 export type PriceState = Prices & {
   /** Tickers the price service does not recognise. */
   unknown: string[]
+  /** held, but over the plan's ticker limit, so not priced */
+  capped: string[]
   /** True when the values shown may be older than they should be. */
   delayed: boolean
   /** When the oldest quote on screen was fetched. */
@@ -14,10 +16,10 @@ export type PriceState = Prices & {
   ready: boolean
 }
 
-type Reply = Prices & { unknown: string[]; delayed: boolean; pending: boolean; updatedAt: string | null }
+type Reply = Prices & { unknown: string[]; capped?: string[]; delayed: boolean; pending: boolean; updatedAt: string | null }
 
 const KEY = 'life-os:prices:v1'
-const EMPTY: PriceState = { quotes: {}, daily: {}, intraday: {}, unknown: [], delayed: false, updatedAt: null, ready: false }
+const EMPTY: PriceState = { quotes: {}, daily: {}, intraday: {}, unknown: [], capped: [], delayed: false, updatedAt: null, ready: false }
 const Ctx = createContext<PriceState>(EMPTY)
 
 function saved(): PriceState | null {
@@ -50,7 +52,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
       try {
         const r = await api<Reply>('prices')
         if (!alive) return
-        const s: PriceState = { quotes: r.quotes, daily: r.daily, intraday: r.intraday, unknown: r.unknown, delayed: r.delayed, updatedAt: r.updatedAt, ready: true }
+        const s: PriceState = { quotes: r.quotes, daily: r.daily, intraday: r.intraday, unknown: r.unknown, capped: r.capped ?? [], delayed: r.delayed, updatedAt: r.updatedAt, ready: true }
         setState(s)
         try {
           localStorage.setItem(KEY, JSON.stringify(s))
