@@ -89,6 +89,10 @@ export function Login() {
         <button type="button" className="text-text-2 underline-offset-2 hover:text-text hover:underline" onClick={() => (setMode(up ? 'in' : 'up'), setError(null))}>
           {up ? 'Sign in' : 'Create an account'}
         </button>
+        <span className="mx-1.5">·</span>
+        <a href="#/" className="rounded-[6px] transition-colors hover:text-text-2">
+          Back to the home page
+        </a>
       </p>
     </Frame>
   )

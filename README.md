@@ -47,6 +47,12 @@ The dev server serves the `api/` routes too. `npm test` runs the tests; `npm run
 
 If you connected Supabase through Vercel, the two Supabase rows are already there under Vercel's names (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`); the app reads those too. The publishable key is safe in the browser because every table is locked by row level security to its owner. The Supabase secret key (`sb_secret_…`) goes only in the server setting `SUPABASE_SECRET_KEY`, never in a `VITE_` or `NEXT_PUBLIC_` name and never in the code.
 
+## Landing page and waitlist
+
+Visitors who are not signed in see a landing page (`src/pages/Landing.tsx`) with a waitlist form. You sign in at `#/signin` (the "Sign in" link at the top). Run `supabase/migrations/2026-12-08_waitlist_analytics.sql` once in the SQL Editor to create the `waitlist` and `analytics_events` tables. Visitors can only add rows to them, never read them.
+
+Analytics are first-party: no outside script and no cookies. Each visitor gets an anonymous id in their browser, and the page records `landing_view`, `cta_click` and `waitlist_join`, plus where the visitor came from (utm tags and referrer). Browsers that send Do Not Track or Global Privacy Control are not tracked. The names `signup`, `checkout_started` and `paid` are reserved for when accounts and payments exist; send them with `track()` from `src/lib/track.ts` so the funnel joins up. To see the funnel, run `supabase/queries/funnel.sql` in the SQL Editor.
+
 ## Database
 
 `supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. The old sales-funnel and coach tables are no longer used by the app; they are left in place so no data is lost. For the Dashboard savings goal, run `supabase/migrations/2026-12-07_savings_goal.sql` the same way. For subscriptions, run `supabase/migrations/2026-12-09_subscriptions.sql` the same way, then follow [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md).
