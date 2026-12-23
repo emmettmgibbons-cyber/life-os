@@ -12,6 +12,8 @@ _Screenshots use example content._
 
 - **Dashboard** has your stack of notecards, the framework you are following on a call (one part at a time), how many cards you know, and your latest notes. The search box looks through everything. Press `/` to jump to it.
 - **Frameworks** holds one per situation. Each is a list of parts: what to say, and a tip. Click any text to change it; add, move or delete parts as you like.
+- **Levels**: a framework can have a simple, an advanced and a super advanced version. Super advanced adds what to say to each way they might answer.
+- **Streak**: write a note or improve a framework each day and the flame grows, with a new look at 3, 7, 14, 30, 60 and 100 days. Every 7 days in a row earns a freeze (2 at most) that covers a missed day.
 - **Cards** have what they say on the front and what you say on the back. Answer out loud, turn it over, and press Got it or Again. Cards you miss come back sooner. Two right in a row counts as known.
 - **Notes** are full pages that save as you type, sorted into areas you name.
 - **Add** (top right, on every page) writes down a note, a card or a framework. If saving fails, what you typed stays in the box.

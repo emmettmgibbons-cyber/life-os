@@ -12,6 +12,7 @@ import { Login } from './pages/Login'
 import { NotePage } from './pages/NotePage'
 import { NotesPage } from './pages/NotesPage'
 import { QuickAdd, type Kind } from './pages/QuickAdd'
+import { Celebration, StreakChip, StreakPage } from './pages/Streak'
 import { Button, Menu, Nav, Quiet, Skeleton } from './ui'
 
 const LINKS = [
@@ -59,6 +60,8 @@ function Page({ add }: { add: (k: Kind) => void }) {
       return <NotesPage areaId={route.id} />
     case 'note':
       return <NotePage key={route.id} id={route.id!} areaId={route.area} />
+    case 'streak':
+      return <StreakPage add={add} />
     default:
       return <Home add={add} />
   }
@@ -84,6 +87,7 @@ function Shell() {
             <span role="status" className="text-[12px] text-muted">
               {saving ? 'Saving…' : ''}
             </span>
+            {status === 'ready' && <StreakChip />}
             <Button variant="primary" size="sm" disabled={status !== 'ready'} onClick={() => setAdding('note')}>
               <Plus aria-hidden size={13} strokeWidth={2} /> Add
             </Button>
@@ -105,6 +109,7 @@ function Shell() {
         )}
         <Page add={setAdding} />
       </main>
+      {status === 'ready' && <Celebration />}
       {adding && <QuickAdd start={adding} onClose={close} />}
     </>
   )

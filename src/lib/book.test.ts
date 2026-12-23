@@ -24,8 +24,8 @@ describe('search', () => {
     cards: [{ ...card('c', 0), front: '“It’s too expensive”', back: 'Compared to what?' }],
     frameworks: [{ id: 'f', name: 'Cold call', description: '', sort: 0 }],
     framework_parts: [
-      { id: 'p2', framework_id: 'f', title: 'Price', say: 'Compared to what they pay now', tip: '', sort: 1 },
-      { id: 'p1', framework_id: 'f', title: 'Open', say: 'Hello', tip: 'Slow down', sort: 0 },
+      { id: 'p2', framework_id: 'f', level: 1, replies: [{ they: 'We are full', you: 'Nice problem' }], title: 'Price', say: 'Compared to what they pay now', tip: '', sort: 1 },
+      { id: 'p1', framework_id: 'f', level: 1, replies: [], title: 'Open', say: 'Hello', tip: 'Slow down', sort: 0 },
     ],
     notes: [{ id: 'n', area_id: null, title: '', body: 'Compared notes with Sam\nCall back Tuesday', updated_at: '2026-12-01' }],
   }
@@ -36,6 +36,7 @@ describe('search', () => {
   it('needs every word, in any part, and previews the match', () => {
     expect(search(b, 'slow hello')).toMatchObject([{ kind: 'framework', id: 'f' }])
     expect(search(b, 'tuesday')[0].text).toBe('Call back Tuesday')
+    expect(search(b, 'we are full')[0].text).toBe('We are full: Nice problem')
     expect(search(b, 'hello zebra')).toEqual([])
     expect(search(b, ' ')).toEqual([])
   })

@@ -1,14 +1,16 @@
-import { ArrowRight, ListOrdered, NotebookPen, Search, WalletCards, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, ChevronDown, ListOrdered, NotebookPen, Search, WalletCards, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { hrefFor, type Route } from '../hooks/useHashRoute'
+import { useLevel } from '../hooks/useLevel'
 import { cn } from '../lib/cn'
 import { dayLabel } from '../lib/format'
-import { bySort, KNOWN, newestFirst, noteTitle, partsOf, search, type Hit } from '../lib/book'
+import { bySort, KNOWN, newestFirst, noteTitle, partsOf, search, type Hit, type Level } from '../lib/book'
 import { useBook } from '../lib/store'
 import { supabase } from '../lib/supabase'
-import { Button, Quiet, Select } from '../ui'
+import { Button, Quiet, Segmented, Select } from '../ui'
 import { CardStack } from './CardStack'
 import type { Kind } from './QuickAdd'
+import { StreakBand } from './Streak'
 
 const KEY = 'life-os:on-call'
 
@@ -58,6 +60,8 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
   const [chosen, setChosen] = useState(() => localStorage.getItem(KEY))
   const [at, setAt] = useState(0)
   const f = frameworks.find((x) => x.id === chosen) ?? frameworks[0]
+  const { level: saved, setLevel, written } = useLevel(f?.id)
+  const level = written.some((l) => l.value === saved) ? saved : written[0]?.value
   if (!f)
     return (
       <Panel title="On a call">
@@ -67,7 +71,7 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
         </div>
       </Panel>
     )
-  const parts = partsOf(book, f.id)
+  const parts = partsOf(book, f.id, level)
   const i = Math.min(at, Math.max(0, parts.length - 1))
   const part = parts[i]
   return (
@@ -92,6 +96,20 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
           </Select>
         </div>
       </div>
+      {written.length > 1 && (
+        <div className="mt-4">
+          <Segmented
+            id="call-level"
+            label="Level"
+            value={String(level)}
+            onChange={(v) => {
+              setLevel(Number(v) as Level)
+              setAt(0)
+            }}
+            options={written.map((l) => ({ value: String(l.value), label: l.label }))}
+          />
+        </div>
+      )}
       {!part ? (
         <Quiet title="This framework has no parts yet" className="my-auto">
           Open it under Frameworks to add the first one.
@@ -117,12 +135,25 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
               </li>
             ))}
           </ol>
-          <div className="flex min-w-0 flex-col md:h-[330px]">
+          <div className={cn('flex min-w-0 flex-col', parts.some((p) => p.replies.length) ? 'md:h-[480px]' : 'md:h-[330px]')}>
             <div className="thin-scroll min-h-0 flex-1 overflow-y-auto max-md:min-h-[190px]" tabIndex={0} aria-live="polite">
               <h3 className="text-[13px] text-card-1">{part.title}</h3>
               {part.say && <p className="mt-2 whitespace-pre-wrap break-words text-[18px] leading-[1.55] text-text">{part.say}</p>}
               {part.tip && <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-text-2">{part.tip}</p>}
-              {!part.say && !part.tip && <p className="mt-2 text-[14px] text-muted">Nothing written here yet.</p>}
+              {part.replies.length > 0 && (
+                <div key={part.id} className="mt-5 grid items-start gap-1.5 xl:grid-cols-2">
+                  {part.replies.map((r, k) => (
+                    <details key={k} name="reply" className="group rounded-[12px] bg-white/[0.05]">
+                      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2 text-[14px] text-card-2">
+                        {r.they}
+                        <ChevronDown aria-hidden size={14} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
+                      </summary>
+                      <p className="whitespace-pre-wrap px-3.5 pb-3 text-[16px] leading-relaxed text-text">{r.you || 'Nothing written yet.'}</p>
+                    </details>
+                  ))}
+                </div>
+              )}
+              {!part.say && !part.tip && !part.replies.length && <p className="mt-2 text-[14px] text-muted">Nothing written here yet.</p>}
             </div>
             <div className="mt-4 flex items-center gap-2">
               <Button disabled={i === 0} onClick={() => setAt(i - 1)}>
@@ -254,6 +285,7 @@ export function Home({ add }: { add: (k: Kind) => void }) {
         <Results query={query} />
       ) : (
         <>
+          <StreakBand add={add} />
           <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
             <CardStack onAdd={() => add('card')} />
             <OnCall add={add} />

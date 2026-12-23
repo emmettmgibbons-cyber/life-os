@@ -3,6 +3,8 @@
 - The funnel is gone. There is one framework per situation, made of parts you can add, edit, move and delete.
 - New: a stack of notecards to practice with, and a notes area with full pages sorted into areas.
 - The old funnel and its notes are copied into the new pages by the migration. Old tables are not deleted.
+- A daily streak with a flame that grows, worked out from an `activity` table (one row per thing worked on per day, using your local date).
+- Three levels per framework, and replies to each way they might answer.
 - No money pages, source viewer or AI chat.
 
 ---

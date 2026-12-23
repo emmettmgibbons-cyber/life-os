@@ -134,9 +134,7 @@
     color: var(--color-muted);
   }
   .num {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'zero' 0;
     letter-spacing: -0.02em;
   }
   .sr-only {

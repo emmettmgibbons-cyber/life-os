@@ -23,6 +23,22 @@ create table if not exists public.framework_parts (
   created_at timestamptz not null default now()
 );
 
+-- level: 1 simple, 2 advanced, 3 super advanced.
+-- replies: [{"they": "...", "you": "..."}], what to say to each way they might answer
+alter table public.framework_parts add column if not exists level smallint not null default 1 check (level between 1 and 3);
+alter table public.framework_parts add column if not exists replies jsonb not null default '[]' check (jsonb_typeof(replies) = 'array' and length(replies::text) <= 30000);
+
+-- one row per thing worked on per day; the streak is worked out from the days
+create table if not exists public.activity (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  day date not null,
+  kind text not null check (kind in ('note', 'framework')),
+  item_id uuid not null,
+  created_at timestamptz not null default now(),
+  unique (user_id, day, kind, item_id)
+);
+
 -- notecards: what they say on the front, what you say on the back.
 -- level counts right answers in a row, 0 to 3
 create table if not exists public.cards (
@@ -68,7 +84,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['frameworks', 'framework_parts', 'cards', 'note_areas', 'notes']
+  foreach t in array array['frameworks', 'framework_parts', 'cards', 'note_areas', 'notes', 'activity']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('alter table public.%I force row level security', t);

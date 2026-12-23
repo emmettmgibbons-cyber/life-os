@@ -43,7 +43,7 @@ export function QuickAdd({ start, onClose }: { start: Kind; onClose: () => void 
     save(
       addFramework(
         { id, name: f.name, description: f.description, sort: nextSort(book.frameworks) },
-        f.parts.map((p, sort) => ({ id: crypto.randomUUID(), framework_id: id, ...p, sort })),
+        f.parts.map((p, sort) => ({ id: crypto.randomUUID(), framework_id: id, level: 1 as const, replies: [], ...p, sort })),
       ),
       () => go({ page: 'framework', id }),
     )

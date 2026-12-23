@@ -1,13 +1,18 @@
 /** What the app stores, and the pure logic over it. */
 export type Framework = { id: string; name: string; description: string; sort: number }
-export type Part = { id: string; framework_id: string; title: string; say: string; tip: string; sort: number }
+/** What to say back to one way they might answer. */
+export type Reply = { they: string; you: string }
+export type Level = 1 | 2 | 3
+export type Part = { id: string; framework_id: string; level: Level; title: string; say: string; tip: string; replies: Reply[]; sort: number }
 export type Card = { id: string; front: string; back: string; level: number; practiced_at: string | null; sort: number }
 export type Area = { id: string; name: string; sort: number }
 export type Note = { id: string; area_id: string | null; title: string; body: string; updated_at: string }
-export type Book = { frameworks: Framework[]; framework_parts: Part[]; cards: Card[]; note_areas: Area[]; notes: Note[] }
+/** One thing worked on, on one day. */
+export type Activity = { id: string; day: string; kind: 'note' | 'framework'; item_id: string }
+export type Book = { frameworks: Framework[]; framework_parts: Part[]; cards: Card[]; note_areas: Area[]; notes: Note[]; activity: Activity[] }
 export type Table = keyof Book
 
-export const EMPTY: Book = { frameworks: [], framework_parts: [], cards: [], note_areas: [], notes: [] }
+export const EMPTY: Book = { frameworks: [], framework_parts: [], cards: [], note_areas: [], notes: [], activity: [] }
 export const TABLES = Object.keys(EMPTY) as Table[]
 /** Same limits as the database. */
 export const MAX = { name: 120, description: 500, say: 10000, tip: 2000, front: 300, back: 2000, title: 200, body: 50000 }
@@ -17,7 +22,14 @@ export const TOP_LEVEL = 3
 
 export const bySort = <T extends { sort: number }>(rows: T[]) => [...rows].sort((a, b) => a.sort - b.sort)
 export const nextSort = (rows: { sort: number }[]) => rows.reduce((m, r) => Math.max(m, r.sort + 1), 0)
-export const partsOf = (b: Book, frameworkId: string) => bySort(b.framework_parts.filter((p) => p.framework_id === frameworkId))
+export const LEVELS: { value: Level; label: string }[] = [
+  { value: 1, label: 'Simple' },
+  { value: 2, label: 'Advanced' },
+  { value: 3, label: 'Super advanced' },
+]
+export const partsOf = (b: Book, frameworkId: string, level?: Level) => bySort(b.framework_parts.filter((p) => p.framework_id === frameworkId && (!level || p.level === level)))
+/** The levels a framework has anything written for. */
+export const levelsOf = (b: Book, frameworkId: string) => LEVELS.filter((l) => b.framework_parts.some((p) => p.framework_id === frameworkId && p.level === l.value))
 export const newestFirst = (notes: Note[]) => [...notes].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
 export const noteTitle = (n: Pick<Note, 'title' | 'body'>) => n.title.trim() || n.body.trim().split('\n')[0].slice(0, 80) || 'Untitled'
 
@@ -56,7 +68,7 @@ export function search(b: Book, query: string): Hit[] {
     hits.push({ kind, id, title, text, rank: count(title) })
   }
   for (const c of bySort(b.cards)) test('card', c.id, c.front, [c.back])
-  for (const f of bySort(b.frameworks)) test('framework', f.id, f.name, [f.description, ...partsOf(b, f.id).flatMap((p) => [p.say ? `${p.title}: ${p.say}` : p.title, p.tip])])
+  for (const f of bySort(b.frameworks)) test('framework', f.id, f.name, [f.description, ...partsOf(b, f.id).flatMap((p) => [p.say ? `${p.title}: ${p.say}` : p.title, p.tip, ...p.replies.map((r) => `${r.they}: ${r.you}`)])])
   for (const n of newestFirst(b.notes)) test('note', n.id, noteTitle(n), n.body.split('\n'))
   return hits.sort((x, y) => y.rank - x.rank).map(({ rank: _, ...h }) => h)
 }
