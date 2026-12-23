@@ -2,12 +2,10 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { go } from '../hooks/useHashRoute'
 import { useLevel } from '../hooks/useLevel'
-import { LEVELS, MAX, nextSort, partsOf, type Framework, type Level, type Part, type Reply } from '../lib/book'
+import { LEVELS, MAX, MAX_REPLIES, nextSort, partsOf, type Framework, type Level, type Part, type Reply } from '../lib/book'
 import { useBook } from '../lib/store'
 import { Button, Quiet, Segmented } from '../ui'
 import { AREA, Back, DeleteButton, Editable, MoveButtons, moved, QUIET_ACTIONS } from './parts'
-
-const MAX_REPLIES = 12
 
 /** What to say back to each way they might answer. */
 function Replies({ part, n }: { part: Part; n: number }) {

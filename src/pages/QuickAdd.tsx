@@ -1,134 +1,347 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { go } from '../hooks/useHashRoute'
-import { bySort, MAX, nextSort, parseList, STARTER } from '../lib/book'
+import { CornerDownRight, ListOrdered, NotebookPen, WalletCards, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { levelFor, rememberLevel } from '../hooks/useLevel'
+import { go, type Route } from '../hooks/useHashRoute'
+import { bySort, LEVELS, MAX, MAX_REPLIES, nextSort, parseList, partsOf, STARTER, type Level, type Part } from '../lib/book'
+import { cn } from '../lib/cn'
 import { useBook } from '../lib/store'
 import { Button, Field, Input, Segmented, Select } from '../ui'
-import { AREA, GROW } from './parts'
+import { AREA, GROW, ICON } from './parts'
 
 export type Kind = 'note' | 'card' | 'framework'
+/** Said after saving: what happened, and where to find it. */
+export type Saved = { text: string; to: Route }
+
+const NEW = 'new'
+const BLANK = { text: '', area: '', front: '', back: '', into: '', level: 0, what: 'part' as 'part' | 'reply', title: '', say: '', after: '', part: '', they: '', you: '', name: '', parts: '' }
+export type Draft = typeof BLANK
+
+const KINDS = [
+  { value: 'note' as const, label: 'Note', hint: 'Something you learned', icon: NotebookPen, on: 'border-card-1 bg-card-1/12', ink: 'text-card-1' },
+  { value: 'card' as const, label: 'Card', hint: 'They say, you say', icon: WalletCards, on: 'border-card-2 bg-card-2/12', ink: 'text-card-2' },
+  { value: 'framework' as const, label: 'Framework', hint: 'What to say, in order', icon: ListOrdered, on: 'border-card-3 bg-card-3/12', ink: 'text-card-3' },
+]
+
+/** One of a few, all of them in view. */
+function Choices({ legend, name, value, onChange, options }: { legend: string; name: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="label mb-1.5">{legend}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <label key={o.value} className="flex min-h-8 max-w-full cursor-pointer items-center rounded-full border border-line px-3 text-[13px] text-text-2 transition-colors hover:border-line-2 has-checked:border-text has-checked:bg-text has-checked:text-bg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-text">
+            <input type="radio" className="sr-only" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+            <span className="truncate">{o.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+/** The framework as it will look, with the new words already in their place. */
+function Preview({ parts, children, at }: { parts: Part[]; at: number; children: ReactNode }) {
+  const here = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    // only the list itself scrolls, never the box around it
+    const li = here.current
+    const list = li?.parentElement
+    if (li && list) list.scrollTop = li.offsetTop - list.clientHeight / 2 + li.clientHeight / 2
+  }, [at, parts.length])
+  const rows = parts.map((p, i) => (
+    <li key={p.id} className="flex gap-2.5 px-3 py-1.5 text-[13px] text-muted">
+      <span className="num w-4 shrink-0 text-right">{i < at ? i + 1 : i + 2}</span>
+      <span className="min-w-0 truncate">{p.title}</span>
+    </li>
+  ))
+  rows.splice(
+    at,
+    0,
+    <li key="new" ref={here} className="flex gap-2.5 bg-card-3/12 px-3 py-2 text-[13px] text-text">
+      <span className="num w-4 shrink-0 text-right text-card-3">{at + 1}</span>
+      {children}
+    </li>,
+  )
+  return (
+    <ol aria-label="Where it will go" className="thin-scroll relative max-h-[168px] shrink-0 overflow-y-auto rounded-[12px] border border-line py-1">
+      {rows}
+    </ol>
+  )
+}
 
 /** One place to write anything down, from any page. */
-export function QuickAdd({ start, onClose }: { start: Kind; onClose: () => void }) {
-  const { book, add, addFramework } = useBook()
+export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind; page: Route; kept: RefObject<Draft | null>; onClose: () => void; onSaved: (s: Saved) => void }) {
+  const { book, add, addFramework, patch, reorder } = useBook()
+  const frameworks = bySort(book.frameworks)
+  const areas = bySort(book.note_areas)
   const [kind, setKind] = useState<Kind>(start)
-  const [text, setText] = useState('')
-  const [area, setArea] = useState('')
-  const [front, setFront] = useState('')
-  const [back, setBack] = useState('')
-  const [name, setName] = useState('')
-  const [parts, setParts] = useState('')
+  const [d, setD] = useState<Draft>(() => {
+    const old = kept.current ?? BLANK
+    // start where you already are
+    return {
+      ...old,
+      area: page.page === 'notes' && areas.some((a) => a.id === page.id) ? page.id! : old.area,
+      into: page.page === 'framework' && frameworks.some((f) => f.id === page.id) ? page.id! : page.page === 'frameworks' ? NEW : old.into,
+    }
+  })
+  const set = (change: Partial<Draft>) => setD((now) => ({ ...now, ...change }))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const box = useRef<HTMLDialogElement>(null)
 
+  /** Put the cursor where the words go. */
+  const first = () => box.current?.querySelector<HTMLElement>('[data-first]')?.focus()
+
   // the browser's own dialog keeps focus inside, closes on Esc, and returns focus afterwards
   useEffect(() => {
-    const d = box.current
-    if (d && !d.open) d.showModal()
+    const el = box.current
+    if (el && !el.open) el.showModal()
+    first()
   }, [])
+  // closing by accident keeps the words for next time
+  useEffect(() => {
+    kept.current = d
+  }, [d, kept])
 
-  const save = async (work: Promise<boolean>, then?: () => void) => {
+  const framework = d.into === NEW ? undefined : (frameworks.find((f) => f.id === d.into) ?? frameworks[0])
+  const level = framework ? ((d.level || levelFor(book, framework.id)) as Level) : 1
+  const parts = framework ? partsOf(book, framework.id, level) : []
+  const what = parts.length ? d.what : 'part'
+  const after = d.after === 'start' ? 0 : parts.findIndex((p) => p.id === d.after) + 1 || parts.length
+  const target = parts.find((p) => p.id === d.part) ?? parts[0]
+  const full = what === 'reply' && Boolean(target) && target.replies.length >= MAX_REPLIES
+  const levelName = LEVELS[level - 1].label
+
+  const finish = () => {
+    kept.current = null
+    box.current?.close()
+  }
+  /** Stays open with everything still typed in if saving fails. */
+  const save = async (work: () => Promise<boolean>, said: Saved | null) => {
     setBusy(true)
     setFailed(false)
-    const ok = await work
+    const ok = await work()
     setBusy(false)
-    // stay open with everything still typed in
     if (!ok) return setFailed(true)
-    then?.()
-    box.current?.close()
+    finish()
+    if (said) onSaved(said)
   }
 
   const saveFramework = (f: { name: string; description: string; parts: { title: string; say: string; tip: string }[] }) => {
     const id = crypto.randomUUID()
-    save(
-      addFramework(
+    save(async () => {
+      const ok = await addFramework(
         { id, name: f.name, description: f.description, sort: nextSort(book.frameworks) },
         f.parts.map((p, sort) => ({ id: crypto.randomUUID(), framework_id: id, level: 1 as const, replies: [], ...p, sort })),
-      ),
-      () => go({ page: 'framework', id }),
-    )
+      )
+      if (ok) go({ page: 'framework', id })
+      return ok
+    }, null)
   }
 
-  const ok = { note: text, card: front, framework: name }[kind].trim()
+  const savePart = async (f: string) => {
+    const row: Part = { id: crypto.randomUUID(), framework_id: f, level, title: d.title.trim(), say: d.say.trim(), tip: '', replies: [], sort: nextSort(parts) }
+    if (!(await add('framework_parts', [row]))) return false
+    rememberLevel(f, level)
+    if (after < parts.length) {
+      const all = [...parts, row]
+      const ids = parts.map((p) => p.id)
+      ids.splice(after, 0, row.id)
+      // the part itself is saved by now; if this fails it stays last and the page says so
+      await reorder('framework_parts', ids, all)
+    }
+    return true
+  }
+
+  const ready = (kind === 'note' ? d.text : kind === 'card' ? d.front : !framework ? d.name : what === 'part' ? d.title : full ? '' : d.they).trim()
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!ok || busy) return
-    if (kind === 'note') save(add('notes', [{ id: crypto.randomUUID(), area_id: area || null, title: '', body: text.trim(), updated_at: new Date().toISOString() }]))
-    else if (kind === 'card') save(add('cards', [{ id: crypto.randomUUID(), front: front.trim(), back: back.trim(), level: 0, practiced_at: null, sort: nextSort(book.cards) }]))
-    else saveFramework({ name: name.trim(), description: '', parts: parseList(parts).map((title) => ({ title, say: '', tip: '' })) })
+    if (!ready || busy) return
+    if (kind === 'note') {
+      const id = crypto.randomUUID()
+      const area = areas.find((a) => a.id === d.area)
+      save(() => add('notes', [{ id, area_id: area?.id ?? null, title: '', body: d.text.trim(), updated_at: new Date().toISOString() }]), { text: `Saved to ${area ? `Notes, ${area.name}` : 'Notes'}`, to: { page: 'note', id } })
+    } else if (kind === 'card') {
+      const id = crypto.randomUUID()
+      save(() => add('cards', [{ id, front: d.front.trim(), back: d.back.trim(), level: 0, practiced_at: null, sort: nextSort(book.cards) }]), { text: 'Saved to your cards', to: { page: 'cards', id } })
+    } else if (!framework) saveFramework({ name: d.name.trim(), description: '', parts: parseList(d.parts).map((title) => ({ title, say: '', tip: '' })) })
+    else if (what === 'part') save(() => savePart(framework.id), { text: `Added to ${framework.name}, ${levelName}`, to: { page: 'framework', id: framework.id } })
+    else
+      save(
+        async () => {
+          const ok = await patch('framework_parts', target.id, { replies: [...target.replies, { they: d.they.trim(), you: d.you.trim() }] })
+          if (ok) rememberLevel(framework.id, level)
+          return ok
+        },
+        { text: `Added to ${framework.name}, ${levelName}`, to: { page: 'framework', id: framework.id } },
+      )
   }
 
+  const action = kind === 'note' ? 'Save note' : kind === 'card' ? 'Save card' : !framework ? 'Save framework' : what === 'part' ? 'Save part' : 'Save reply'
+
   return (
-    <dialog ref={box} aria-label="Add" onClose={onClose} className="m-auto w-[calc(100%-32px)] max-w-[460px] rounded-[var(--radius-card)] border border-line-2 bg-surface-2 p-5 text-text backdrop:bg-black/60 max-sm:mt-4">
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <div>
-          <Segmented
-            id="add"
-            label="What to add"
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: 'note', label: 'Note' },
-              { value: 'card', label: 'Card' },
-              { value: 'framework', label: 'Framework' },
-            ]}
-          />
+    <dialog ref={box} aria-label="Add" onClose={onClose} className="m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-24px)] max-w-[560px] overflow-hidden rounded-[var(--radius-card)] border border-line-2 bg-surface-2 text-text backdrop:bg-black/60 open:flex max-sm:mt-3">
+      <form
+        onSubmit={submit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e)
+        }}
+        className="flex min-h-0 w-full flex-col"
+      >
+        <div className="flex items-center justify-between pb-3 pl-5 pr-3 pt-3">
+          <h2 className="text-[17px] text-text">What are you adding?</h2>
+          <button type="button" aria-label="Close" onClick={() => box.current?.close()} className={ICON}>
+            <X size={16} strokeWidth={1.5} />
+          </button>
         </div>
-        {kind === 'note' && (
-          <>
-            <Field label="Note">
-              <textarea autoFocus rows={5} value={text} maxLength={MAX.body} onChange={(e) => setText(e.target.value)} placeholder="Where did the call turn? What will you say there next time?" className={AREA} style={GROW} />
-            </Field>
-            {book.note_areas.length > 0 && (
-              <Field label="Area">
-                <Select value={area} onChange={(e) => setArea(e.target.value)}>
-                  <option value="">No area</option>
-                  {bySort(book.note_areas).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </Select>
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
+          <fieldset className="grid grid-cols-3 gap-2">
+            <legend className="sr-only">What are you adding?</legend>
+            {KINDS.map(({ value, label, hint, icon: Icon, on, ink }) => (
+              <label key={value} onClick={(e) => e.detail > 0 && window.setTimeout(first)} className={cn('flex cursor-pointer flex-col gap-1 rounded-[14px] border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-text', kind === value ? on : 'border-line hover:border-line-2')}>
+                <input type="radio" className="sr-only" name="kind" checked={kind === value} onChange={() => setKind(value)} aria-label={label} />
+                <Icon aria-hidden size={18} strokeWidth={1.6} className={kind === value ? ink : 'text-muted'} />
+                <span className="mt-1 text-[14px] text-text">{label}</span>
+                <span className="text-[12px] leading-snug text-text-2">{hint}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          {kind === 'note' && (
+            <>
+              <Field label="What did you learn?">
+                <textarea data-first rows={6} value={d.text} maxLength={MAX.body} onChange={(e) => set({ text: e.target.value })} placeholder="Where did the call turn? What will you say there next time?" className={cn(AREA, 'min-h-36 !text-[16px]')} style={GROW} />
               </Field>
-            )}
-          </>
-        )}
-        {kind === 'card' && (
-          <>
-            <Field label="They say">
-              <Input autoFocus value={front} maxLength={MAX.front} onChange={(e) => setFront(e.target.value)} placeholder="Not interested" />
-            </Field>
-            <Field label="You say">
-              <textarea rows={3} value={back} maxLength={MAX.back} onChange={(e) => setBack(e.target.value)} className={AREA} style={GROW} />
-            </Field>
-          </>
-        )}
-        {kind === 'framework' && (
-          <>
-            <Field label="What situation is it for?">
-              <Input autoFocus value={name} maxLength={MAX.name} onChange={(e) => setName(e.target.value)} placeholder="They want a discount" />
-            </Field>
-            <Field label="Parts, one per line (you can add more later)">
-              <textarea rows={4} value={parts} onChange={(e) => setParts(e.target.value)} placeholder={'Pause\nAsk what they are comparing it to\nAsk for the yes again'} className={AREA} style={GROW} />
-            </Field>
-            {!book.frameworks.length && (
-              <button type="button" disabled={busy} onClick={() => saveFramework(STARTER)} className="self-start text-[13px] text-text-2 underline underline-offset-4 hover:text-text">
-                Or start from a basic cold call
-              </button>
-            )}
-          </>
-        )}
-        {failed && (
-          <p role="alert" className="text-[13px] text-neg">
-            Not saved. Check your connection and try again.
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => box.current?.close()}>
+              {areas.length > 0 && <Choices legend="Put it in" name="area" value={areas.some((a) => a.id === d.area) ? d.area : ''} onChange={(area) => set({ area })} options={[{ value: '', label: 'No area' }, ...areas.map((a) => ({ value: a.id, label: a.name }))]} />}
+            </>
+          )}
+
+          {kind === 'card' && (
+            <>
+              <Field label="They say">
+                <textarea data-first rows={2} value={d.front} maxLength={MAX.front} onChange={(e) => set({ front: e.target.value.replace(/\n/g, ' ') })} placeholder="Not interested" className="w-full resize-none rounded-[14px] bg-card-2 px-4 py-3 text-[17px] leading-snug text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
+              </Field>
+              <Field label="You say">
+                <textarea rows={3} value={d.back} maxLength={MAX.back} onChange={(e) => set({ back: e.target.value })} placeholder="What you say back" className="w-full resize-none rounded-[14px] bg-paper px-4 py-3 text-[16px] leading-relaxed text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
+              </Field>
+            </>
+          )}
+
+          {kind === 'framework' && (
+            <>
+              {frameworks.length > 0 && (
+                <Field label="Which framework?">
+                  <Select value={framework?.id ?? NEW} onChange={(e) => set({ into: e.target.value, level: 0, after: '', part: '' })} className="h-11 !text-[15px]">
+                    {frameworks.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                    <option value={NEW}>+ Start a new framework</option>
+                  </Select>
+                </Field>
+              )}
+              {!framework ? (
+                <>
+                  <Field label="What situation is it for?">
+                    <Input data-first value={d.name} maxLength={MAX.name} onChange={(e) => set({ name: e.target.value })} placeholder="They want a discount" className="h-11 !text-[16px]" />
+                  </Field>
+                  <Field label="Parts, one per line (you can add more later)">
+                    <textarea rows={4} value={d.parts} onChange={(e) => set({ parts: e.target.value })} placeholder={'Pause\nAsk what they are comparing it to\nAsk for the yes again'} className={cn(AREA, '!text-[16px]')} style={GROW} />
+                  </Field>
+                  {!frameworks.length && (
+                    <button type="button" disabled={busy} onClick={() => saveFramework(STARTER)} className="self-start text-[13px] text-text-2 underline underline-offset-4 hover:text-text">
+                      Or start from a basic cold call
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div>
+                    <p className="label mb-1.5">Level</p>
+                    <Segmented id="add-level" label="Level to add to" value={String(level)} onChange={(v) => set({ level: Number(v), after: '', part: '' })} options={LEVELS.map((l) => ({ value: String(l.value), label: l.label }))} />
+                  </div>
+                  {parts.length > 0 && (
+                    <Choices
+                      legend="Add"
+                      name="what"
+                      value={what}
+                      onChange={(v) => set({ what: v as Draft['what'] })}
+                      options={[
+                        { value: 'part', label: 'A new part' },
+                        { value: 'reply', label: 'A reply to what they say' },
+                      ]}
+                    />
+                  )}
+                  {what === 'part' ? (
+                    <>
+                      <Field label="Name of the part">
+                        <Input data-first value={d.title} maxLength={MAX.name} onChange={(e) => set({ title: e.target.value })} placeholder="Ask one easy question" className="h-11 !text-[16px]" />
+                      </Field>
+                      <Field label="What you say (you can fill this in later)">
+                        <textarea rows={3} value={d.say} maxLength={MAX.say} onChange={(e) => set({ say: e.target.value })} className={cn(AREA, '!text-[16px]')} style={GROW} />
+                      </Field>
+                      {parts.length > 0 && (
+                        <Field label="Where does it go?">
+                          <Select value={d.after === 'start' || parts.some((p) => p.id === d.after) ? d.after : ''} onChange={(e) => set({ after: e.target.value })}>
+                            <option value="">At the end</option>
+                            <option value="start">At the start</option>
+                            {parts.slice(0, -1).map((p, i) => (
+                              <option key={p.id} value={p.id}>
+                                After {i + 1}. {p.title}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                      )}
+                      <Preview parts={parts} at={after}>
+                        <span className="min-w-0 break-words">{d.title.trim() || 'Your new part'}</span>
+                      </Preview>
+                    </>
+                  ) : (
+                    <>
+                      <Field label="After which part?" error={full ? `That part already has ${MAX_REPLIES} replies. Pick another.` : undefined}>
+                        <Select value={target.id} onChange={(e) => set({ part: e.target.value })}>
+                          {parts.map((p, i) => (
+                            <option key={p.id} value={p.id}>
+                              {i + 1}. {p.title}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field label="If they say">
+                        <Input data-first value={d.they} maxLength={300} onChange={(e) => set({ they: e.target.value })} placeholder="Send me an email" className="h-11 !text-[16px]" />
+                      </Field>
+                      <Field label="You say back">
+                        <textarea rows={3} value={d.you} maxLength={1500} onChange={(e) => set({ you: e.target.value })} className={cn(AREA, '!text-[16px]')} style={GROW} />
+                      </Field>
+                      <Preview parts={parts.filter((p) => p !== target)} at={parts.indexOf(target)}>
+                        <span className="min-w-0">
+                          <span className="block break-words text-text-2">{target.title}</span>
+                          <span className="mt-1 flex gap-1.5 break-words">
+                            <CornerDownRight aria-hidden size={14} className="mt-0.5 shrink-0 text-card-3" />
+                            <span className="min-w-0 break-words">{d.they.trim() || 'Your new reply'}</span>
+                          </span>
+                        </span>
+                      </Preview>
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+          {failed && (
+            <p role="alert" className="mr-auto text-[13px] text-neg">
+              Not saved. Check your connection and try again.
+            </p>
+          )}
+          <Button variant="ghost" onClick={finish}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={!ok || busy}>
-            {busy ? 'Saving…' : 'Save'}
+          <Button type="submit" variant="primary" className="h-10 !px-5" disabled={!ready || busy}>
+            {busy ? 'Saving…' : action}
           </Button>
         </div>
       </form>

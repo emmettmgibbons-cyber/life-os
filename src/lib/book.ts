@@ -16,6 +16,7 @@ export const EMPTY: Book = { frameworks: [], framework_parts: [], cards: [], not
 export const TABLES = Object.keys(EMPTY) as Table[]
 /** Same limits as the database. */
 export const MAX = { name: 120, description: 500, say: 10000, tip: 2000, front: 300, back: 2000, title: 200, body: 50000 }
+export const MAX_REPLIES = 12
 /** Right answers in a row before a card counts as known. */
 export const KNOWN = 2
 export const TOP_LEVEL = 3
