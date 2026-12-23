@@ -1,44 +1,116 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { lazy, Suspense } from 'react'
-import { useHashRoute, type Route } from './hooks/useHashRoute'
+import { LayoutDashboard, ListOrdered, NotebookPen, Plus, WalletCards } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { go, hrefFor, useHashRoute } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
-import { DataProvider } from './lib/data'
-import { PriceProvider } from './lib/prices'
-import { Dashboard } from './pages/Dashboard'
+import { downloadCopy } from './lib/download'
+import { BookProvider, useBook } from './lib/store'
+import { Cards } from './pages/Cards'
+import { FrameworkPage } from './pages/FrameworkPage'
+import { Frameworks } from './pages/Frameworks'
+import { Home } from './pages/Home'
 import { Login } from './pages/Login'
-import { Manage } from './pages/Manage'
-import { Menu, Nav, type NavLink } from './ui'
+import { NotePage } from './pages/NotePage'
+import { NotesPage } from './pages/NotesPage'
+import { QuickAdd, type Kind } from './pages/QuickAdd'
+import { Celebration, StreakChip, StreakPage } from './pages/Streak'
+import { Button, Menu, Nav, Quiet, Skeleton } from './ui'
 
-// the code page carries its own highlighter: load it on demand
-const CodePage = lazy(() => import('./pages/code/CodePage'))
-
-const LINKS: NavLink<Route>[] = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'code', label: 'Code' },
+const LINKS = [
+  { id: 'home' as const, label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'frameworks' as const, label: 'Frameworks', icon: ListOrdered },
+  { id: 'cards' as const, label: 'Cards', icon: WalletCards },
+  { id: 'notes' as const, label: 'Notes', icon: NotebookPen },
 ]
+const PARENT = { framework: 'frameworks', note: 'notes' } as const
+
+function Page({ add }: { add: (k: Kind) => void }) {
+  const route = useHashRoute()
+  const { status, error, reload, book } = useBook()
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [hrefFor(route)])
+
+  if (status === 'loading')
+    return (
+      <div className="grid gap-5 lg:grid-cols-[340px_1fr]" role="status" aria-label="Loading">
+        <Skeleton className="h-80 !rounded-[var(--radius-card)]" />
+        <Skeleton className="h-80 !rounded-[var(--radius-card)]" />
+      </div>
+    )
+  if (status === 'missing') return <Quiet title="One step left">In Supabase, open SQL Editor, paste your setup file and press Run. Then reload this page.</Quiet>
+  if (status === 'error')
+    return (
+      <div className="flex flex-col items-center">
+        <Quiet title="Could not load your data">{error}</Quiet>
+        <Button onClick={reload}>Try again</Button>
+      </div>
+    )
+
+  switch (route.page) {
+    case 'frameworks':
+      return <Frameworks add={add} />
+    case 'framework': {
+      const f = book.frameworks.find((x) => x.id === route.id)
+      return f ? <FrameworkPage key={f.id} framework={f} /> : <Quiet title="That framework is not here">It may have been deleted.</Quiet>
+    }
+    case 'cards':
+      return <Cards add={add} />
+    case 'notes':
+      return <NotesPage areaId={route.id} />
+    case 'note':
+      return <NotePage key={route.id} id={route.id!} areaId={route.area} />
+    case 'streak':
+      return <StreakPage add={add} />
+    default:
+      return <Home add={add} />
+  }
+}
 
 function Shell() {
-  const [route, navigate] = useHashRoute()
-  const reduce = useReducedMotion()
+  const route = useHashRoute()
   const { email, signOut } = useAuth()
+  const { status, error, saving } = useBook()
+  const [adding, setAdding] = useState<Kind | null>(null)
+  const [copyError, setCopyError] = useState(false)
+  const close = useCallback(() => setAdding(null), [])
 
   return (
     <>
       <div aria-hidden className="backdrop" />
-      <Nav wide={route === 'code'} links={LINKS} active={route} onNavigate={navigate} menu={<Menu header={email} items={[{ label: 'Manage data', onSelect: () => navigate('manage') }, { label: 'Sign out', onSelect: signOut }]} />} />
-      {route === 'code' ? (
-        <Suspense fallback={null}>
-          <CodePage />
-        </Suspense>
-      ) : (
-        <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-24 pt-[calc(var(--nav-h)+40px)]">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={route} initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-              {route === 'manage' ? <Manage /> : <Dashboard />}
-            </motion.div>
-          </AnimatePresence>
-        </main>
-      )}
+      <Nav
+        links={LINKS}
+        active={route.page in PARENT ? PARENT[route.page as keyof typeof PARENT] : route.page}
+        onNavigate={(page) => go({ page })}
+        menu={
+          <div className="flex items-center gap-2">
+            <span role="status" className="text-[12px] text-muted">
+              {saving ? 'Saving…' : ''}
+            </span>
+            {status === 'ready' && <StreakChip />}
+            <Button variant="primary" size="sm" disabled={status !== 'ready'} onClick={() => setAdding('note')}>
+              <Plus aria-hidden size={13} strokeWidth={2} /> Add
+            </Button>
+            <Menu
+              header={email}
+              items={[
+                { label: 'Download my data', onSelect: () => downloadCopy().then(() => setCopyError(false), () => setCopyError(true)) },
+                { label: 'Sign out', onSelect: signOut },
+              ]}
+            />
+          </div>
+        }
+      />
+      <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-28 pt-[calc(var(--nav-h)+32px)]">
+        {((error && status === 'ready') || copyError) && (
+          <p role="alert" className="panel mb-6 !rounded-[14px] px-4 py-3 text-[13px] text-text-2">
+            {copyError ? 'The download did not work. Check your connection and try again.' : error}
+          </p>
+        )}
+        <Page add={setAdding} />
+      </main>
+      {status === 'ready' && <Celebration />}
+      {adding && <QuickAdd start={adding} onClose={close} />}
     </>
   )
 }
@@ -49,11 +121,9 @@ function Gate() {
   if (session === undefined) return <div className="fixed inset-0 bg-bg" />
   if (!session) return <Login />
   return (
-    <DataProvider>
-      <PriceProvider>
-        <Shell />
-      </PriceProvider>
-    </DataProvider>
+    <BookProvider key={session.user.id}>
+      <Shell />
+    </BookProvider>
   )
 }
 

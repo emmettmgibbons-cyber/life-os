@@ -1,41 +1,53 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Ellipsis } from 'lucide-react'
+import { Ellipsis, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
-export type NavLink<T extends string> = { id: T; label: string }
+export type NavLink<T extends string> = { id: T; label: string; icon: LucideIcon }
 
-/** Top bar: wordmark, the main pages, and one quiet menu. */
-export function Nav<T extends string>({ links, active, onNavigate, menu, wide }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; menu?: ReactNode; /** Span the full window, for the console layout. */ wide?: boolean }) {
+/** Top bar on wide screens. On a phone the pages move to a bar at the bottom, within thumb's reach. */
+export function Nav<T extends string>({ links, active, onNavigate, menu }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; menu?: ReactNode }) {
   return (
-    <header className="glass-bar fixed inset-x-0 top-0 z-40 border-b border-line">
-      <div className={cn('mx-auto flex h-[var(--nav-h)] items-center gap-6', wide ? 'px-4' : 'max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)]')}>
-        <button type="button" onClick={() => onNavigate(links[0].id)} className="flex items-center gap-2.5 text-[14px] font-medium text-text" aria-label="Life OS home">
-          <span aria-hidden className="grid size-[18px] place-items-center rounded-[5px] border border-line-2">
-            <span className="size-[6px] rounded-[2px] bg-accent" />
-          </span>
-          Life OS
-        </button>
-        <nav aria-label="Pages" className="flex items-center gap-1">
-          {links.map((l) => {
-            const on = l.id === active
-            return (
-              <button
-                key={l.id}
-                type="button"
-                aria-current={on ? 'page' : undefined}
-                onClick={() => onNavigate(l.id)}
-                className={cn('relative rounded-full px-3 py-1.5 text-[13px] transition-colors', on ? 'text-text' : 'text-muted hover:text-text-2')}
-              >
-                {on && <motion.span layoutId="nav-pill" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 rounded-full bg-white/[0.07]" />}
-                <span className="relative">{l.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-        <div className="ml-auto">{menu}</div>
-      </div>
-    </header>
+    <>
+      <header className="glass-bar fixed inset-x-0 top-0 z-40 border-b border-line">
+        <div className="mx-auto flex h-[var(--nav-h)] max-w-[calc(var(--page-max)+2*var(--page-x))] items-center gap-6 px-[var(--page-x)]">
+          <button type="button" onClick={() => onNavigate(links[0].id)} className="flex items-center gap-2.5 text-[14px] font-medium text-text" aria-label="Life OS home">
+            <span aria-hidden className="relative h-[18px] w-[20px]">
+              <span className="absolute inset-x-0 top-0 h-3 rounded-[4px] bg-card-1" />
+              <span className="absolute inset-x-0 top-[3.5px] h-3 rounded-[4px] bg-card-2" />
+              <span className="absolute inset-x-0 top-[7px] h-[11px] rounded-[4px] bg-paper" />
+            </span>
+            Life OS
+          </button>
+          <nav aria-label="Pages" className="flex items-center gap-1 max-sm:hidden">
+            {links.map((l) => {
+              const on = l.id === active
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  onClick={() => onNavigate(l.id)}
+                  className={cn('relative rounded-full px-3 py-1.5 text-[13px] transition-colors', on ? 'text-text' : 'text-muted hover:text-text-2')}
+                >
+                  {on && <motion.span layoutId="nav-pill" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 rounded-full bg-white/[0.07]" />}
+                  <span className="relative">{l.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+          <div className="ml-auto">{menu}</div>
+        </div>
+      </header>
+      <nav aria-label="Pages" className="glass-bar fixed inset-x-0 bottom-0 z-40 grid border-t border-line pb-[env(safe-area-inset-bottom)] sm:hidden" style={{ gridTemplateColumns: `repeat(${links.length}, 1fr)` }}>
+        {links.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" aria-current={id === active ? 'page' : undefined} onClick={() => onNavigate(id)} className={cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px]', id === active ? 'text-text' : 'text-muted')}>
+            <Icon aria-hidden size={18} strokeWidth={1.6} />
+            {label}
+          </button>
+        ))}
+      </nav>
+    </>
   )
 }
 

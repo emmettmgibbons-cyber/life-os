@@ -1,3 +1,24 @@
+# 2026-12-23: a dashboard, not a funnel
+
+- The funnel is gone. There is one framework per situation, made of parts you can add, edit, move and delete.
+- New: a stack of notecards to practice with, and a notes area with full pages sorted into areas.
+- The old funnel and its notes are copied into the new pages by the migration. Old tables are not deleted.
+- A daily streak with a flame that grows, worked out from an `activity` table (one row per thing worked on per day, using your local date).
+- Three levels per framework, and replies to each way they might answer.
+- No money pages, source viewer or AI chat.
+
+---
+
+# 2026-12-23: the app becomes sales notes
+
+- The sales funnel is now the whole app: search first, objections first, one page per objection, plus frameworks.
+- Removed: money dashboard, stock prices, source viewer, AI coach, and all server routes. Their database tables are untouched.
+- A failed save now says so and keeps the typed text. Before, the message was cleared by the reload that followed it.
+
+Everything below describes the earlier version.
+
+---
+
 # Worklog: sales funnel and sales coach
 
 ## Phase 1: plan

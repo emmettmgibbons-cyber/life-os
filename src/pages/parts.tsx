@@ -1,0 +1,114 @@
+import { ChevronDown, ChevronLeft, ChevronUp, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { hrefFor, type Route } from '../hooks/useHashRoute'
+import { cn } from '../lib/cn'
+import { Button } from '../ui'
+
+export const AREA =
+  'thin-scroll w-full resize-none rounded-[var(--radius-control)] border border-line bg-white/[0.03] px-3 py-2 text-[14px] leading-relaxed text-text outline-none transition-colors placeholder:text-muted hover:border-line-2 focus:border-white/25'
+export const GROW = { fieldSizing: 'content' } as CSSProperties
+export const ICON = 'grid size-8 shrink-0 place-items-center rounded-[8px] text-muted transition-colors hover:bg-white/[0.06] hover:text-text disabled:opacity-30 disabled:hover:bg-transparent'
+/** Row buttons: always there on touch screens, on hover or focus elsewhere. */
+export const QUIET_ACTIONS = 'flex shrink-0 items-center pointer-fine:opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100'
+
+export function Back({ to, children }: { to: Route; children: ReactNode }) {
+  return (
+    <a href={hrefFor(to)} className="-ml-1 inline-flex h-8 items-center gap-1 text-[13px] text-muted transition-colors hover:text-text-2">
+      <ChevronLeft aria-hidden size={14} strokeWidth={1.5} /> {children}
+    </a>
+  )
+}
+
+export function Block({ title, right, children, className }: { title: string; right?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn('panel p-5', className)}>
+      <div className="mb-3 flex min-h-7 items-center justify-between gap-4">
+        <h2 className="text-[14px] text-text-2">{title}</h2>
+        {right}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * Text that turns into a field when clicked. Saves when you click away.
+ * One-line text also saves on Enter; longer text on Ctrl or Cmd+Enter. Esc cancels.
+ * If saving fails, the field opens again with your words still in it.
+ */
+export function Editable({ value, onSave, label, multiline, placeholder, max, className }: { value: string; onSave: (v: string) => Promise<boolean>; label: string; multiline?: boolean; placeholder?: string; max: number; className?: string }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const cancelled = useRef(false)
+  const commit = async () => {
+    const keep = !cancelled.current && draft !== null && draft.trim() !== value
+    cancelled.current = false
+    setDraft(null)
+    if (keep && !(await onSave(draft.trim()))) setDraft(draft)
+  }
+  if (draft === null)
+    return (
+      <button type="button" title="Edit" aria-label={`Edit ${label}: ${value || 'empty'}`} onClick={() => setDraft(value)} className={cn('block w-full cursor-text whitespace-pre-wrap break-words text-left', className, !value && '!text-muted')}>
+        {value || placeholder}
+      </button>
+    )
+  return (
+    <textarea
+      autoFocus
+      rows={1}
+      aria-label={label}
+      value={draft}
+      maxLength={max}
+      onChange={(e) => setDraft(multiline ? e.target.value : e.target.value.replace(/\n/g, ' '))}
+      onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+      onBlur={commit}
+      onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (e.key === 'Escape') cancelled.current = true
+        if (e.key === 'Escape' || (e.key === 'Enter' && (!multiline || e.metaKey || e.ctrlKey))) {
+          e.preventDefault()
+          e.currentTarget.blur()
+        }
+      }}
+      className={cn('block w-full resize-none bg-transparent outline-none', className)}
+      style={GROW}
+    />
+  )
+}
+
+/** Asks once before deleting, and forgets the question if you walk away. */
+export function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void }) {
+  const [sure, setSure] = useState(false)
+  useEffect(() => {
+    if (!sure) return
+    const t = window.setTimeout(() => setSure(false), 4000)
+    return () => window.clearTimeout(t)
+  }, [sure])
+  return sure ? (
+    <Button autoFocus size="sm" variant="danger" aria-label={`Confirm: delete ${label}`} onClick={onDelete} onBlur={() => setSure(false)}>
+      Delete?
+    </Button>
+  ) : (
+    <button type="button" aria-label={`Delete ${label}`} onClick={() => setSure(true)} className={ICON}>
+      <Trash2 size={13} strokeWidth={1.5} />
+    </button>
+  )
+}
+
+/** Up and down buttons for a row in an ordered list. */
+export function MoveButtons({ label, first, last, onMove }: { label: string; first: boolean; last: boolean; onMove: (dir: -1 | 1) => void }) {
+  return (
+    <>
+      <button type="button" className={ICON} aria-label={`Move ${label} up`} disabled={first} onClick={() => onMove(-1)}>
+        <ChevronUp size={14} strokeWidth={1.5} />
+      </button>
+      <button type="button" className={ICON} aria-label={`Move ${label} down`} disabled={last} onClick={() => onMove(1)}>
+        <ChevronDown size={14} strokeWidth={1.5} />
+      </button>
+    </>
+  )
+}
+
+export const moved = (ids: string[], i: number, dir: -1 | 1) => {
+  const next = [...ids]
+  ;[next[i], next[i + dir]] = [next[i + dir], next[i]]
+  return next
+}
