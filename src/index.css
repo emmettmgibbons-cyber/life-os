@@ -86,6 +86,15 @@
   textarea {
     font: inherit;
   }
+  /* Windows draws the open list itself, on white unless told otherwise */
+  select {
+    color-scheme: dark;
+  }
+  option,
+  optgroup {
+    background-color: var(--color-surface-3);
+    color: var(--color-text);
+  }
 }
 
 @layer components {
