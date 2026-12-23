@@ -5,7 +5,8 @@ import { go, type Route } from '../hooks/useHashRoute'
 import { bySort, LEVELS, MAX, MAX_REPLIES, nextSort, parseList, partsOf, STARTER, type Level, type Part } from '../lib/book'
 import { cn } from '../lib/cn'
 import { useBook } from '../lib/store'
-import { Button, Field, Input, Segmented, Select } from '../ui'
+import { sendAfterVoice } from '../lib/voice'
+import { Button, Field, Input, Segmented, Select, Voice } from '../ui'
 import { AREA, GROW, ICON } from './parts'
 
 export type Kind = 'note' | 'card' | 'framework'
@@ -77,17 +78,23 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
   const [kind, setKind] = useState<Kind>(start)
   const [d, setD] = useState<Draft>(() => {
     const old = kept.current ?? BLANK
-    // start where you already are
+    // start where you already are, at the level that page shows
     return {
       ...old,
+      level: 0,
+      what: old.they || old.you ? 'reply' : 'part',
+      after: '',
+      part: '',
       area: page.page === 'notes' && areas.some((a) => a.id === page.id) ? page.id! : old.area,
       into: page.page === 'framework' && frameworks.some((f) => f.id === page.id) ? page.id! : page.page === 'frameworks' ? NEW : old.into,
     }
   })
   const set = (change: Partial<Draft>) => setD((now) => ({ ...now, ...change }))
+  const newId = useRef(crypto.randomUUID())
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const box = useRef<HTMLDialogElement>(null)
+  const form = useRef<HTMLFormElement>(null)
 
   /** Put the cursor where the words go. */
   const first = () => box.current?.querySelector<HTMLElement>('[data-first]')?.focus()
@@ -112,8 +119,9 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
   const full = what === 'reply' && Boolean(target) && target.replies.length >= MAX_REPLIES
   const levelName = LEVELS[level - 1].label
 
-  const finish = () => {
-    kept.current = null
+  /** Close and forget these words. The others stay for next time. */
+  const finish = (used: Partial<Draft>) => {
+    kept.current = { ...d, ...used }
     box.current?.close()
   }
   /** Stays open with everything still typed in if saving fails. */
@@ -123,12 +131,14 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
     const ok = await work()
     setBusy(false)
     if (!ok) return setFailed(true)
-    finish()
+    finish(kind === 'note' ? { text: '' } : kind === 'card' ? { front: '', back: '' } : !framework ? { name: '', parts: '' } : what === 'part' ? { title: '', say: '' } : { they: '', you: '' })
     if (said) onSaved(said)
   }
 
   const saveFramework = (f: { name: string; description: string; parts: { title: string; say: string; tip: string }[] }) => {
-    const id = crypto.randomUUID()
+    const id = newId.current
+    // stay on this form if saving fails half way
+    set({ into: NEW })
     save(async () => {
       const ok = await addFramework(
         { id, name: f.name, description: f.description, sort: nextSort(book.frameworks) },
@@ -140,23 +150,23 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
   }
 
   const savePart = async (f: string) => {
-    const row: Part = { id: crypto.randomUUID(), framework_id: f, level, title: d.title.trim(), say: d.say.trim(), tip: '', replies: [], sort: nextSort(parts) }
-    if (!(await add('framework_parts', [row]))) return false
-    rememberLevel(f, level)
+    const row: Part = { id: crypto.randomUUID(), framework_id: f, level, title: d.title.trim(), say: d.say.trim(), tip: '', replies: [], sort: after < parts.length ? after : nextSort(parts) }
     if (after < parts.length) {
-      const all = [...parts, row]
+      // make room first: if that fails nothing was added, and trying again is safe
       const ids = parts.map((p) => p.id)
       ids.splice(after, 0, row.id)
-      // the part itself is saved by now; if this fails it stays last and the page says so
-      await reorder('framework_parts', ids, all)
+      if (!(await reorder('framework_parts', ids, parts))) return false
     }
+    if (!(await add('framework_parts', [row]))) return false
+    rememberLevel(f, level)
     return true
   }
 
   const ready = (kind === 'note' ? d.text : kind === 'card' ? d.front : !framework ? d.name : what === 'part' ? d.title : full ? '' : d.they).trim()
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!ready || busy) return
+    if (busy || sendAfterVoice(form.current!)) return
+    if (!ready) return
     if (kind === 'note') {
       const id = crypto.randomUUID()
       const area = areas.find((a) => a.id === d.area)
@@ -182,6 +192,7 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
   return (
     <dialog ref={box} aria-label="Add" onClose={onClose} className="m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-24px)] max-w-[560px] overflow-hidden rounded-[var(--radius-card)] border border-line-2 bg-surface-2 text-text backdrop:bg-black/60 open:flex max-sm:mt-3">
       <form
+        ref={form}
         onSubmit={submit}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e)
@@ -209,21 +220,21 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
 
           {kind === 'note' && (
             <>
-              <Field label="What did you learn?">
+              <Voice label="note"><Field label="What did you learn?">
                 <textarea data-first rows={6} value={d.text} maxLength={MAX.body} onChange={(e) => set({ text: e.target.value })} placeholder="Where did the call turn? What will you say there next time?" className={cn(AREA, 'min-h-36 !text-[16px]')} style={GROW} />
-              </Field>
+              </Field></Voice>
               {areas.length > 0 && <Choices legend="Put it in" name="area" value={areas.some((a) => a.id === d.area) ? d.area : ''} onChange={(area) => set({ area })} options={[{ value: '', label: 'No area' }, ...areas.map((a) => ({ value: a.id, label: a.name }))]} />}
             </>
           )}
 
           {kind === 'card' && (
             <>
-              <Field label="They say">
+              <Voice label="they say" kind="line" small><Field label="They say">
                 <textarea data-first rows={2} value={d.front} maxLength={MAX.front} onChange={(e) => set({ front: e.target.value.replace(/\n/g, ' ') })} placeholder="Not interested" className="w-full resize-none rounded-[14px] bg-card-2 px-4 py-3 text-[17px] leading-snug text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
-              </Field>
-              <Field label="You say">
+              </Field></Voice>
+              <Voice label="you say" small><Field label="You say">
                 <textarea rows={3} value={d.back} maxLength={MAX.back} onChange={(e) => set({ back: e.target.value })} placeholder="What you say back" className="w-full resize-none rounded-[14px] bg-paper px-4 py-3 text-[16px] leading-relaxed text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
-              </Field>
+              </Field></Voice>
             </>
           )}
 
@@ -243,12 +254,12 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
               )}
               {!framework ? (
                 <>
-                  <Field label="What situation is it for?">
+                  <Voice label="situation" kind="line" small><Field label="What situation is it for?">
                     <Input data-first value={d.name} maxLength={MAX.name} onChange={(e) => set({ name: e.target.value })} placeholder="They want a discount" className="h-11 !text-[16px]" />
-                  </Field>
-                  <Field label="Parts, one per line (you can add more later)">
+                  </Field></Voice>
+                  <Voice label="parts" kind="list" small><Field label="Parts, one per line (you can add more later)">
                     <textarea rows={4} value={d.parts} onChange={(e) => set({ parts: e.target.value })} placeholder={'Pause\nAsk what they are comparing it to\nAsk for the yes again'} className={cn(AREA, '!text-[16px]')} style={GROW} />
-                  </Field>
+                  </Field></Voice>
                   {!frameworks.length && (
                     <button type="button" disabled={busy} onClick={() => saveFramework(STARTER)} className="self-start text-[13px] text-text-2 underline underline-offset-4 hover:text-text">
                       Or start from a basic cold call
@@ -275,12 +286,12 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
                   )}
                   {what === 'part' ? (
                     <>
-                      <Field label="Name of the part">
+                      <Voice label="name of the part" kind="line" small><Field label="Name of the part">
                         <Input data-first value={d.title} maxLength={MAX.name} onChange={(e) => set({ title: e.target.value })} placeholder="Ask one easy question" className="h-11 !text-[16px]" />
-                      </Field>
-                      <Field label="What you say (you can fill this in later)">
+                      </Field></Voice>
+                      <Voice label="what you say" small><Field label="What you say (you can fill this in later)">
                         <textarea rows={3} value={d.say} maxLength={MAX.say} onChange={(e) => set({ say: e.target.value })} className={cn(AREA, '!text-[16px]')} style={GROW} />
-                      </Field>
+                      </Field></Voice>
                       {parts.length > 0 && (
                         <Field label="Where does it go?">
                           <Select value={d.after === 'start' || parts.some((p) => p.id === d.after) ? d.after : ''} onChange={(e) => set({ after: e.target.value })}>
@@ -309,12 +320,12 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
                           ))}
                         </Select>
                       </Field>
-                      <Field label="If they say">
+                      <Voice label="if they say" kind="line" small><Field label="If they say">
                         <Input data-first value={d.they} maxLength={300} onChange={(e) => set({ they: e.target.value })} placeholder="Send me an email" className="h-11 !text-[16px]" />
-                      </Field>
-                      <Field label="You say back">
+                      </Field></Voice>
+                      <Voice label="you say back" small><Field label="You say back">
                         <textarea rows={3} value={d.you} maxLength={1500} onChange={(e) => set({ you: e.target.value })} className={cn(AREA, '!text-[16px]')} style={GROW} />
-                      </Field>
+                      </Field></Voice>
                       <Preview parts={parts.filter((p) => p !== target)} at={parts.indexOf(target)}>
                         <span className="min-w-0">
                           <span className="block break-words text-text-2">{target.title}</span>
@@ -337,7 +348,7 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
               Not saved. Check your connection and try again.
             </p>
           )}
-          <Button variant="ghost" onClick={finish}>
+          <Button variant="ghost" disabled={busy} onClick={() => finish(BLANK)}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" className="h-10 !px-5" disabled={!ready || busy}>

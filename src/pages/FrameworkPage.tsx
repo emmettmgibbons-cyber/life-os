@@ -4,7 +4,8 @@ import { go } from '../hooks/useHashRoute'
 import { useLevel } from '../hooks/useLevel'
 import { LEVELS, MAX, MAX_REPLIES, nextSort, partsOf, type Framework, type Level, type Part, type Reply } from '../lib/book'
 import { useBook } from '../lib/store'
-import { Button, Quiet, Segmented } from '../ui'
+import { sendAfterVoice } from '../lib/voice'
+import { Button, Quiet, Segmented, Voice } from '../ui'
 import { AREA, Back, DeleteButton, Editable, MoveButtons, moved, QUIET_ACTIONS } from './parts'
 
 /** What to say back to each way they might answer. */
@@ -39,10 +40,10 @@ function Replies({ part, n }: { part: Part; n: number }) {
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            submit()
+            if (!sendAfterVoice(e.currentTarget)) submit()
           }}
         >
-          <input autoFocus value={they} maxLength={300} onChange={(e) => setThey(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setThey(null)} placeholder="If they say…" aria-label={`If they say, in part ${n}`} className={`${AREA} h-9 py-0`} />
+          <Voice label="if they say" kind="line" small className="flex-1"><input autoFocus value={they} maxLength={300} onChange={(e) => setThey(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setThey(null)} placeholder="If they say…" aria-label={`If they say, in part ${n}`} className={`${AREA} h-9 py-0`} /></Voice>
           <Button type="submit">Add</Button>
         </form>
       ) : (
@@ -125,10 +126,10 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          addPart()
+          if (!sendAfterVoice(e.currentTarget)) addPart()
         }}
       >
-        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX.name} placeholder="Name a new part" aria-label="Name a new part" className={`${AREA} h-10 py-0`} />
+        <Voice label="new part" kind="line" small className="flex-1"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX.name} placeholder="Name a new part" aria-label="Name a new part" className={`${AREA} h-10 py-0`} /></Voice>
         <Button type="submit" className="h-10" disabled={!title.trim()}>
           Add part
         </Button>

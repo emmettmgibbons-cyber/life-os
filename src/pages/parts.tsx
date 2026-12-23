@@ -2,7 +2,8 @@ import { ChevronDown, ChevronLeft, ChevronUp, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { hrefFor, type Route } from '../hooks/useHashRoute'
 import { cn } from '../lib/cn'
-import { Button } from '../ui'
+import { afterVoice, isListening } from '../lib/voice'
+import { Button, Voice } from '../ui'
 
 export const AREA =
   'thin-scroll w-full resize-none rounded-[var(--radius-control)] border border-line bg-white/[0.03] px-3 py-2 text-[14px] leading-relaxed text-text outline-none transition-colors placeholder:text-muted hover:border-line-2 focus:border-white/25'
@@ -45,6 +46,9 @@ export function Editable({ value, onSave, label, multiline, placeholder, max, cl
     setDraft(null)
     if (keep && !(await onSave(draft.trim()))) setDraft(draft)
   }
+  // always the newest words, even when they arrive after you clicked away
+  const latest = useRef(commit)
+  latest.current = commit
   if (draft === null)
     return (
       <button type="button" title="Edit" aria-label={`Edit ${label}: ${value || 'empty'}`} onClick={() => setDraft(value)} className={cn('block w-full cursor-text whitespace-pre-wrap break-words text-left', className, !value && '!text-muted')}>
@@ -52,6 +56,7 @@ export function Editable({ value, onSave, label, multiline, placeholder, max, cl
       </button>
     )
   return (
+    <Voice label={label} kind={multiline ? 'text' : 'line'} small>
     <textarea
       autoFocus
       rows={1}
@@ -60,7 +65,12 @@ export function Editable({ value, onSave, label, multiline, placeholder, max, cl
       maxLength={max}
       onChange={(e) => setDraft(multiline ? e.target.value : e.target.value.replace(/\n/g, ' '))}
       onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
-      onBlur={commit}
+      onBlur={(e) => {
+        // the browser asking to use the microphone also takes the cursor away; that is not leaving
+        if (isListening(e.currentTarget) && document.activeElement === e.currentTarget) return
+        if (isListening(e.currentTarget)) afterVoice(() => latest.current())
+        else commit()
+      }}
       onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === 'Escape') cancelled.current = true
         if (e.key === 'Escape' || (e.key === 'Enter' && (!multiline || e.metaKey || e.ctrlKey))) {
@@ -71,6 +81,7 @@ export function Editable({ value, onSave, label, multiline, placeholder, max, cl
       className={cn('block w-full resize-none bg-transparent outline-none', className)}
       style={GROW}
     />
+    </Voice>
   )
 }
 

@@ -129,6 +129,7 @@
     select,
     textarea { font-size: 16px !important; }
   }
+  textarea.note-title { font-size: 30px !important; }
 
   .label {
     font-size: 12px;
@@ -163,8 +164,6 @@
     var(--color-bg);
 }
 
-textarea.note-title.note-title { font-size: 30px !important; }
-
 @keyframes shimmer {
   0% { opacity: 0.5; }
   50% { opacity: 1; }
@@ -196,3 +195,13 @@ textarea.note-title.note-title { font-size: 30px !important; }
 }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* the microphone is on */
+@keyframes voice-ring {
+  from { opacity: 0.8; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.25, 1.5); }
+}
+.voice-ring { animation: voice-ring 1.5s var(--ease-out-soft) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .voice-ring { animation: none; opacity: 0; }
+}
