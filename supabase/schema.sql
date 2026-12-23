@@ -179,29 +179,85 @@ grant select, insert, update, delete on public.coach_memory to authenticated;
 notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------
--- Frameworks: reusable, ordered steps attached to any objection or topic
+-- What the app uses today. The tables above belong to earlier versions and are kept so nothing is lost.
 create table if not exists public.frameworks (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  name text not null check (char_length(name) between 1 and 80),
-  description text not null default '' check (char_length(description) <= 240),
-  steps text[] not null default '{}' check (cardinality(steps) <= 20),
+  name text not null check (char_length(name) between 1 and 120),
+  description text not null default '' check (char_length(description) <= 500),
+  created_at timestamptz not null default now()
+);
+alter table public.frameworks add column if not exists sort integer not null default 0;
+
+-- the parts of a framework, in order: what to say, and a tip on how
+create table if not exists public.framework_parts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  framework_id uuid not null references public.frameworks (id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  say text not null default '' check (char_length(say) <= 10000),
+  tip text not null default '' check (char_length(tip) <= 2000),
+  sort integer not null default 0,
   created_at timestamptz not null default now()
 );
 
--- each topic can point at one framework; deleting the framework just unlinks it
-alter table public.funnel_skills add column if not exists framework_id uuid references public.frameworks (id) on delete set null;
+-- notecards: what they say on the front, what you say on the back.
+-- level counts right answers in a row, 0 to 3
+create table if not exists public.cards (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  front text not null check (char_length(front) between 1 and 300),
+  back text not null default '' check (char_length(back) <= 2000),
+  level smallint not null default 0 check (level between 0 and 3),
+  practiced_at timestamptz,
+  sort integer not null default 0,
+  created_at timestamptz not null default now()
+);
 
-create index if not exists frameworks_user_idx on public.frameworks (user_id, created_at);
-create index if not exists funnel_skills_framework_idx on public.funnel_skills (framework_id);
+create table if not exists public.note_areas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 120),
+  sort integer not null default 0,
+  created_at timestamptz not null default now()
+);
 
--- Only the signed-in owner can read or write their own frameworks, like every other table.
-alter table public.frameworks enable row level security;
-alter table public.frameworks force row level security;
-drop policy if exists owner_only on public.frameworks;
-create policy owner_only on public.frameworks for all to authenticated
-  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
-revoke all on public.frameworks from anon;
-grant select, insert, update, delete on public.frameworks to authenticated;
+-- deleting an area keeps its notes
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  area_id uuid references public.note_areas (id) on delete set null,
+  title text not null default '' check (char_length(title) <= 200),
+  body text not null default '' check (char_length(body) <= 50000),
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists frameworks_user_idx on public.frameworks (user_id);
+create index if not exists framework_parts_user_idx on public.framework_parts (user_id);
+create index if not exists framework_parts_framework_idx on public.framework_parts (framework_id, sort);
+create index if not exists cards_user_idx on public.cards (user_id);
+create index if not exists note_areas_user_idx on public.note_areas (user_id);
+create index if not exists notes_user_idx on public.notes (user_id, updated_at desc);
+create index if not exists notes_area_idx on public.notes (area_id);
+
+-- Lock every new table to its owner, exactly like the rest of the app.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['frameworks', 'framework_parts', 'cards', 'note_areas', 'notes']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('alter table public.%I force row level security', t);
+    execute format('drop policy if exists owner_only on public.%I', t);
+    execute format(
+      'create policy owner_only on public.%I for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)',
+      t
+    );
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+  end loop;
+end $$;
 
 notify pgrst, 'reload schema';

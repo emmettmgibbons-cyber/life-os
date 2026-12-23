@@ -1,22 +1,23 @@
 # Life OS
 
-Your private sales notes: what people say, what you say back, and the frameworks you follow.
+Your private sales dashboard: a framework for each situation, notecards to practice with, and room for notes.
 
 React + Vite + TypeScript + Tailwind v4 in the browser, Supabase for sign-in and storage. There is no server code and no AI.
 
-![Notes](docs/screenshots/notes.png)
+![Dashboard](docs/screenshots/dashboard.png)
 
-_Screenshots use example notes._
+_Screenshots use example content._
 
 ## Pages
 
-- **Notes** opens on a search box. It looks through every objection, line, note and framework, and every word you type has to match somewhere. Objections come first, then the other stages of a sale. Press `/` to jump to the search box.
-- **One objection or topic** has its framework as numbered steps, lines to say, dated notes, and how well you know it (0 to 5). Click any text to edit it.
-- **Frameworks** are ordered steps you write once and use on any objection. Editing one updates it everywhere.
-- **Add** (top right, on every page) writes down a note, an objection or a framework. If saving fails, what you typed stays in the box.
+- **Dashboard** has your stack of notecards, the framework you are following on a call (one part at a time), how many cards you know, and your latest notes. The search box looks through everything. Press `/` to jump to it.
+- **Frameworks** holds one per situation. Each is a list of parts: what to say, and a tip. Click any text to change it; add, move or delete parts as you like.
+- **Cards** have what they say on the front and what you say on the back. Answer out loud, turn it over, and press Got it or Again. Cards you miss come back sooner. Two right in a row counts as known.
+- **Notes** are full pages that save as you type, sorted into areas you name.
+- **Add** (top right, on every page) writes down a note, a card or a framework. If saving fails, what you typed stays in the box.
 - The `···` menu downloads everything in your account as one file, and signs you out.
 
-![One objection](docs/screenshots/objection.png)
+![A framework](docs/screenshots/framework.png)
 
 ## Running it locally
 
@@ -45,6 +46,8 @@ If you connected Supabase through Vercel, both are already there under Vercel's 
 
 `supabase/schema.sql` creates every table and locks each one to its owner. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again.
 
-If you used the app before frameworks existed, run `supabase/migrations/2026-12-23_frameworks.sql` the same way. Until then everything except frameworks works.
+If you used an earlier version, run `supabase/migrations/2026-12-23_playbook.sql` the same way. It copies your old sales funnel and its notes into the new pages. The app shows a "One step left" message until this is done.
 
-The tables of the earlier money dashboard and AI coach (`holdings`, `income`, `price_cache`, `coach_memory`, `ai_usage`, `ai_changes`) are no longer used by the app. They are left in place so nothing is lost, and what you entered yourself is included in the download.
+Tables from earlier versions (`funnel_*`, `holdings`, `income`, `price_cache`, `coach_memory`, `ai_usage`, `ai_changes`) are no longer used by the app. They are left in place so nothing is lost, and what you entered yourself is included in the download.
+
+This repository is public. Keep your own scripts and prices in the app, not in these files.

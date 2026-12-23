@@ -1,3 +1,12 @@
+# 2026-12-23: a dashboard, not a funnel
+
+- The funnel is gone. There is one framework per situation, made of parts you can add, edit, move and delete.
+- New: a stack of notecards to practice with, and a notes area with full pages sorted into areas.
+- The old funnel and its notes are copied into the new pages by the migration. Old tables are not deleted.
+- No money pages, source viewer or AI chat.
+
+---
+
 # 2026-12-23: the app becomes sales notes
 
 - The sales funnel is now the whole app: search first, objections first, one page per objection, plus frameworks.

@@ -20,12 +20,19 @@
 
   --color-text: #ededed;
   --color-text-2: #a3a3a6;
-  --color-muted: #6c6c72;
+  --color-muted: #85858c;
 
-  /* one restrained accent; red is for deleting, green is spare */
+  /* one restrained accent; red is for deleting, green for cards you know */
   --color-accent: #ffc799;
   --color-pos: #5ad18f;
   --color-neg: #f2706e;
+
+  /* notecards: three coloured backs and a paper front */
+  --color-card-1: #7f9cf5;
+  --color-card-2: #f59331;
+  --color-card-3: #d58bdc;
+  --color-paper: #f1f1f4;
+  --color-ink: #17171a;
 
   --font-sans: 'Geist Variable', Geist, ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
@@ -39,7 +46,7 @@
 :root {
   /* layout rhythm */
   --page-x: clamp(20px, 4vw, 56px);
-  --page-max: 960px;
+  --page-max: 1120px;
   --gap: 20px;
   --nav-h: 56px;
   color-scheme: dark;
@@ -156,6 +163,8 @@
     radial-gradient(45% 40% at 92% 12%, rgb(255 199 153 / 0.035), transparent 70%),
     var(--color-bg);
 }
+
+textarea.note-title.note-title { font-size: 30px !important; }
 
 @keyframes shimmer {
   0% { opacity: 0.5; }

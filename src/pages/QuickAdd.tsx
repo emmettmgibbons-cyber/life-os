@@ -1,26 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { go } from '../hooks/useHashRoute'
-import { homeStages, LIMITS, OBJECTIONS, parseSteps, skillsIn } from '../lib/funnel'
-import { useNotes } from '../lib/notes'
+import { bySort, MAX, nextSort, parseList, STARTER } from '../lib/book'
+import { useBook } from '../lib/store'
 import { Button, Field, Input, Segmented, Select } from '../ui'
 import { AREA, GROW } from './parts'
 
-type Kind = 'note' | 'objection' | 'framework'
+export type Kind = 'note' | 'card' | 'framework'
 
-/** One place to write anything down. Opens on a note about the page you are on. */
-export function QuickAdd({ topicId, onClose }: { topicId?: string; onClose: () => void }) {
-  const api = useNotes()
-  const { funnel, hasFrameworks } = api
-  const stages = homeStages(funnel)
-  const first = topicId && funnel.skills.some((s) => s.id === topicId) ? topicId : (stages.flatMap((s) => skillsIn(funnel, s.id))[0]?.id ?? '')
-  const [kind, setKind] = useState<Kind>(first ? 'note' : 'objection')
-  const [topic, setTopic] = useState(first)
+/** One place to write anything down, from any page. */
+export function QuickAdd({ start, onClose }: { start: Kind; onClose: () => void }) {
+  const { book, add, addFramework } = useBook()
+  const [kind, setKind] = useState<Kind>(start)
   const [text, setText] = useState('')
+  const [area, setArea] = useState('')
+  const [front, setFront] = useState('')
+  const [back, setBack] = useState('')
   const [name, setName] = useState('')
-  const [stage, setStage] = useState(stages.find((s) => s.slug === OBJECTIONS)?.id ?? stages[0]?.id ?? '')
-  const [line, setLine] = useState('')
-  const [framework, setFramework] = useState('')
-  const [steps, setSteps] = useState('')
+  const [parts, setParts] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const box = useRef<HTMLDialogElement>(null)
@@ -31,104 +27,95 @@ export function QuickAdd({ topicId, onClose }: { topicId?: string; onClose: () =
     if (d && !d.open) d.showModal()
   }, [])
 
-  const ok = kind === 'note' ? Boolean(text.trim() && topic) : Boolean(name.trim())
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!ok || busy) return
+  const save = async (work: Promise<boolean>, then?: () => void) => {
     setBusy(true)
     setFailed(false)
-    const added =
-      kind === 'note'
-        ? { id: topic, saved: api.addNote(topic, text) }
-        : kind === 'objection'
-          ? api.addSkill(stage, name, framework || null, line)
-          : api.addFramework({ name, description: '', steps: parseSteps(steps) })
-    const saved = added && (await added.saved)
+    const ok = await work
     setBusy(false)
     // stay open with everything still typed in
-    if (!saved) return setFailed(true)
-    go({ page: kind === 'framework' ? 'framework' : 'topic', id: added.id })
+    if (!ok) return setFailed(true)
+    then?.()
     box.current?.close()
   }
 
+  const saveFramework = (f: { name: string; description: string; parts: { title: string; say: string; tip: string }[] }) => {
+    const id = crypto.randomUUID()
+    save(
+      addFramework(
+        { id, name: f.name, description: f.description, sort: nextSort(book.frameworks) },
+        f.parts.map((p, sort) => ({ id: crypto.randomUUID(), framework_id: id, ...p, sort })),
+      ),
+      () => go({ page: 'framework', id }),
+    )
+  }
+
+  const ok = { note: text, card: front, framework: name }[kind].trim()
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!ok || busy) return
+    if (kind === 'note') save(add('notes', [{ id: crypto.randomUUID(), area_id: area || null, title: '', body: text.trim(), updated_at: new Date().toISOString() }]))
+    else if (kind === 'card') save(add('cards', [{ id: crypto.randomUUID(), front: front.trim(), back: back.trim(), level: 0, practiced_at: null, sort: nextSort(book.cards) }]))
+    else saveFramework({ name: name.trim(), description: '', parts: parseList(parts).map((title) => ({ title, say: '', tip: '' })) })
+  }
+
   return (
-    <dialog
-      ref={box}
-      aria-label="Add"
-      onClose={onClose}
-      className="m-auto w-[calc(100%-32px)] max-w-[460px] rounded-[var(--radius-card)] border border-line-2 bg-surface-2 p-5 text-text backdrop:bg-black/60 max-sm:mt-4"
-    >
+    <dialog ref={box} aria-label="Add" onClose={onClose} className="m-auto w-[calc(100%-32px)] max-w-[460px] rounded-[var(--radius-card)] border border-line-2 bg-surface-2 p-5 text-text backdrop:bg-black/60 max-sm:mt-4">
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Segmented
-          id="add"
-          label="What to add"
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'note', label: 'Note' },
-            { value: 'objection', label: 'Objection' },
-            ...(hasFrameworks ? [{ value: 'framework' as const, label: 'Framework' }] : []),
-          ]}
-        />
+        <div>
+          <Segmented
+            id="add"
+            label="What to add"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'note', label: 'Note' },
+              { value: 'card', label: 'Card' },
+              { value: 'framework', label: 'Framework' },
+            ]}
+          />
+        </div>
         {kind === 'note' && (
           <>
             <Field label="Note">
-              <textarea autoFocus rows={4} value={text} maxLength={LIMITS.note} onChange={(e) => setText(e.target.value)} placeholder="What happened, what worked, what to try" className={AREA} style={GROW} />
+              <textarea autoFocus rows={5} value={text} maxLength={MAX.body} onChange={(e) => setText(e.target.value)} placeholder="Where did the call turn? What will you say there next time?" className={AREA} style={GROW} />
             </Field>
-            <Field label="About">
-              <Select value={topic} onChange={(e) => setTopic(e.target.value)}>
-                {stages.map((st) => (
-                  <optgroup key={st.id} label={st.name}>
-                    {skillsIn(funnel, st.id).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </Select>
-            </Field>
-          </>
-        )}
-        {kind === 'objection' && (
-          <>
-            <Field label="What do they say?">
-              <Input autoFocus value={name} maxLength={LIMITS.name} onChange={(e) => setName(e.target.value)} placeholder="I already have someone" />
-            </Field>
-            <Field label="What do you say back? (optional)">
-              <textarea rows={2} value={line} maxLength={LIMITS.line} onChange={(e) => setLine(e.target.value)} className={AREA} style={GROW} />
-            </Field>
-            {funnel.frameworks.length > 0 && (
-              <Field label="Framework (optional)">
-                <Select value={framework} onChange={(e) => setFramework(e.target.value)}>
-                  <option value="">None</option>
-                  {funnel.frameworks.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
+            {book.note_areas.length > 0 && (
+              <Field label="Area">
+                <Select value={area} onChange={(e) => setArea(e.target.value)}>
+                  <option value="">No area</option>
+                  {bySort(book.note_areas).map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
                     </option>
                   ))}
                 </Select>
               </Field>
             )}
-            <Field label="Section">
-              <Select value={stage} onChange={(e) => setStage(e.target.value)}>
-                {stages.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
+          </>
+        )}
+        {kind === 'card' && (
+          <>
+            <Field label="They say">
+              <Input autoFocus value={front} maxLength={MAX.front} onChange={(e) => setFront(e.target.value)} placeholder="Not interested" />
+            </Field>
+            <Field label="You say">
+              <textarea rows={3} value={back} maxLength={MAX.back} onChange={(e) => setBack(e.target.value)} className={AREA} style={GROW} />
             </Field>
           </>
         )}
         {kind === 'framework' && (
           <>
-            <Field label="Name">
-              <Input autoFocus value={name} maxLength={LIMITS.name} onChange={(e) => setName(e.target.value)} />
+            <Field label="What situation is it for?">
+              <Input autoFocus value={name} maxLength={MAX.name} onChange={(e) => setName(e.target.value)} placeholder="They want a discount" />
             </Field>
-            <Field label="Steps, one per line">
-              <textarea rows={5} value={steps} onChange={(e) => setSteps(e.target.value)} placeholder={'Listen\nAgree\nAsk a question'} className={AREA} style={GROW} />
+            <Field label="Parts, one per line (you can add more later)">
+              <textarea rows={4} value={parts} onChange={(e) => setParts(e.target.value)} placeholder={'Pause\nAsk what they are comparing it to\nAsk for the yes again'} className={AREA} style={GROW} />
             </Field>
+            {!book.frameworks.length && (
+              <button type="button" disabled={busy} onClick={() => saveFramework(STARTER)} className="self-start text-[13px] text-text-2 underline underline-offset-4 hover:text-text">
+                Or start from a basic cold call
+              </button>
+            )}
           </>
         )}
         {failed && (

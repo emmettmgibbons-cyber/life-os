@@ -1,105 +1,95 @@
 import { useState } from 'react'
-import { go, hrefFor } from '../hooks/useHashRoute'
-import { homeStages, LIMITS, skillsIn, type Framework } from '../lib/funnel'
-import { useNotes } from '../lib/notes'
-import { Button, Select } from '../ui'
-import { Back, Block, Editable, NumberedList } from './parts'
+import { go } from '../hooks/useHashRoute'
+import { MAX, nextSort, partsOf, type Framework } from '../lib/book'
+import { useBook } from '../lib/store'
+import { Button } from '../ui'
+import { AREA, Back, DeleteButton, Editable, MoveButtons, moved, QUIET_ACTIONS } from './parts'
 
-export function FrameworkPage({ framework: x }: { framework: Framework }) {
-  const api = useNotes()
-  const { funnel } = api
+export function FrameworkPage({ framework: f }: { framework: Framework }) {
+  const { book, add, patch, remove, reorder } = useBook()
+  const [title, setTitle] = useState('')
   const [confirm, setConfirm] = useState(false)
-  const used = funnel.skills.filter((s) => s.framework_id === x.id)
-  const setSteps = (steps: string[]) => api.updateFramework(x.id, { steps })
+  const parts = partsOf(book, f.id)
+  const ids = parts.map((p) => p.id)
+
+  const addPart = async () => {
+    const name = title.trim()
+    if (!name) return
+    setTitle('')
+    if (!(await add('framework_parts', [{ id: crypto.randomUUID(), framework_id: f.id, title: name, say: '', tip: '', sort: nextSort(parts) }]))) setTitle(name)
+  }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-6">
       <header>
         <Back to={{ page: 'frameworks' }}>All frameworks</Back>
         <h1 className="mt-2">
-          <Editable label="name" value={x.name} max={LIMITS.name} onSave={(name) => api.updateFramework(x.id, { name })} className="text-[26px] leading-tight tracking-[-0.025em] text-text" />
+          <Editable label="name" value={f.name} max={MAX.name} onSave={async (name) => !name || patch('frameworks', f.id, { name })} className="text-[28px] leading-tight tracking-[-0.025em] text-text" />
         </h1>
-        <div className="mt-1.5 max-w-[640px]">
-          <Editable label="description" value={x.description} placeholder="When do you use it?" max={LIMITS.description} onSave={(description) => api.updateFramework(x.id, { description })} className="text-[14px] leading-relaxed text-text-2" />
+        <div className="mt-1.5">
+          <Editable label="description" value={f.description} placeholder="When do you use this?" max={MAX.description} onSave={(description) => patch('frameworks', f.id, { description })} className="text-[15px] leading-relaxed text-text-2" />
         </div>
       </header>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <Block title="Steps">
-          <NumberedList
-            noun="step"
-            placeholder="Add a step"
-            full={x.steps.length >= LIMITS.steps}
-            items={x.steps.map((text, i) => ({ id: String(i), text }))}
-            onAdd={(t) => setSteps([...x.steps, t])}
-            onEdit={(id, t) => setSteps(x.steps.map((s, i) => (i === Number(id) ? t : s)))}
-            onMove={(id, dir) => {
-              const i = Number(id)
-              const next = [...x.steps]
-              ;[next[i], next[i + dir]] = [next[i + dir], next[i]]
-              setSteps(next)
-            }}
-            onDelete={(id) => setSteps(x.steps.filter((_, i) => i !== Number(id)))}
-          />
-        </Block>
+      <ol className="flex flex-col gap-3">
+        {parts.map((p, i) => (
+          <li key={p.id} className="panel group flex gap-4 p-5 max-sm:gap-3 max-sm:p-4">
+            <span aria-hidden className="num grid size-7 shrink-0 place-items-center rounded-full bg-card-1/20 text-[13px] text-card-1">
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-h-7 items-center gap-2">
+                <h2 className="min-w-0 flex-1">
+                  <Editable label={`title of part ${i + 1}`} value={p.title} max={MAX.name} onSave={async (t) => !t || patch('framework_parts', p.id, { title: t })} className="text-[14px] text-text-2" />
+                </h2>
+                <span className={QUIET_ACTIONS}>
+                  <MoveButtons label={`part ${i + 1}`} first={i === 0} last={i === parts.length - 1} onMove={(dir) => reorder('framework_parts', moved(ids, i, dir), parts)} />
+                  <DeleteButton label={`part ${i + 1}`} onDelete={() => remove('framework_parts', p.id)} />
+                </span>
+              </div>
+              <Editable multiline label={`what to say in part ${i + 1}`} value={p.say} placeholder="What do you say?" max={MAX.say} onSave={(say) => patch('framework_parts', p.id, { say })} className="mt-1.5 text-[17px] leading-[1.55] text-text" />
+              <Editable multiline label={`tip for part ${i + 1}`} value={p.tip} placeholder="Add a tip" max={MAX.tip} onSave={(tip) => patch('framework_parts', p.id, { tip })} className="mt-3 text-[14px] leading-relaxed text-text-2" />
+            </div>
+          </li>
+        ))}
+      </ol>
 
-        <div className="flex min-w-0 flex-col gap-5">
-          <Block title="Used on">
-            {used.length > 0 && (
-              <ul className="mb-3">
-                {used.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-3">
-                    <a href={hrefFor({ page: 'topic', id: s.id })} className="min-w-0 flex-1 truncate py-2 text-[14px] text-text hover:underline">
-                      {s.name}
-                    </a>
-                    <Button size="sm" variant="ghost" aria-label={`Remove from ${s.name}`} onClick={() => api.updateSkill(s.id, { framework_id: null })}>
-                      Remove
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Select aria-label="Use this framework on" value="" onChange={(e) => api.updateSkill(e.target.value, { framework_id: x.id })}>
-              <option value="">Use it on…</option>
-              {homeStages(funnel).map((st) => (
-                <optgroup key={st.id} label={st.name}>
-                  {skillsIn(funnel, st.id)
-                    .filter((s) => s.framework_id !== x.id)
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                        {s.framework_id ? ' (replaces its framework)' : ''}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </Select>
-          </Block>
-          <div className="flex min-h-9 flex-wrap items-center gap-2 px-1">
-            {confirm ? (
-              <>
-                <p className="mr-auto text-[13px] text-text-2">Delete this framework? Your objections and notes stay.</p>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={() => {
-                    api.deleteFramework(x.id)
-                    go({ page: 'frameworks' })
-                  }}
-                >
-                  Delete
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
-                  Keep
-                </Button>
-              </>
-            ) : (
-              <Button size="sm" variant="ghost" className="-ml-2.5 !text-muted hover:!text-neg" onClick={() => setConfirm(true)}>
-                Delete framework
-              </Button>
-            )}
-          </div>
-        </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          addPart()
+        }}
+      >
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX.name} placeholder="Name a new part" aria-label="Name a new part" className={`${AREA} h-10 py-0`} />
+        <Button type="submit" className="h-10" disabled={!title.trim()}>
+          Add part
+        </Button>
+      </form>
+
+      <div className="flex min-h-9 flex-wrap items-center gap-2 border-t border-line pt-5">
+        {confirm ? (
+          <>
+            <p className="mr-auto text-[13px] text-text-2">Delete “{f.name}” and all its parts?</p>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                remove('frameworks', f.id)
+                go({ page: 'frameworks' })
+              }}
+            >
+              Delete
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+              Keep
+            </Button>
+          </>
+        ) : (
+          <Button size="sm" variant="ghost" className="-ml-2.5 !text-muted hover:!text-neg" onClick={() => setConfirm(true)}>
+            Delete framework
+          </Button>
+        )}
       </div>
     </div>
   )

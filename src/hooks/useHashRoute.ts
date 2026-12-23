@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react'
 
-export type Route = { page: 'notes' } | { page: 'frameworks' } | { page: 'topic' | 'framework'; id: string }
+const PAGES = ['home', 'frameworks', 'framework', 'cards', 'notes', 'note'] as const
+/** `id` is the framework or note; on the notes page it is the area. `area` files a new note. */
+export type Route = { page: (typeof PAGES)[number]; id?: string; area?: string }
 
 function parse(): Route {
-  const [page, id] = window.location.hash.replace(/^#\/?/, '').split('/')
-  if ((page === 'topic' || page === 'framework') && id) return { page, id }
-  return page === 'frameworks' ? { page } : { page: 'notes' }
+  const [page, id, area] = window.location.hash.replace(/^#\/?/, '').split('/')
+  const known = PAGES.find((p) => p === page)
+  if (!known || ((known === 'framework' || known === 'note') && !id)) return { page: 'home' }
+  return { page: known, id: id || undefined, area: area || undefined }
 }
 
-export const hrefFor = (r: Route) => `#/${r.page}${'id' in r ? `/${r.id}` : ''}`
+export const hrefFor = (r: Route) => `#/${[r.page, r.id, r.area].filter(Boolean).join('/')}`
 export const go = (r: Route) => {
   window.location.hash = hrefFor(r)
 }
 
-/** Tiny hash router: `#/topic/<id>` etc. Keeps the page on refresh and works with the back button. */
+/** Tiny hash router: `#/framework/<id>` etc. Keeps the page on refresh and works with the back button. */
 export function useHashRoute() {
   const [route, setRoute] = useState<Route>(parse)
   useEffect(() => {

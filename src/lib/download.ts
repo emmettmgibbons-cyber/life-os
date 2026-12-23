@@ -1,8 +1,8 @@
 import { today } from './format'
 import { supabase } from './supabase'
 
-/** Everything in the account, including what the earlier money dashboard and coach saved. */
-const TABLES = ['funnel_stages', 'funnel_skills', 'funnel_lines', 'funnel_notes', 'frameworks', 'coach_memory', 'holdings', 'income', 'skill_nodes', 'settings']
+/** Everything in the account, including what earlier versions of the app saved. */
+const TABLES = ['frameworks', 'framework_parts', 'cards', 'note_areas', 'notes', 'funnel_stages', 'funnel_skills', 'funnel_lines', 'funnel_notes', 'coach_memory', 'holdings', 'income', 'skill_nodes', 'settings']
 const PAGE = 1000
 
 async function all(table: string): Promise<unknown[] | null> {

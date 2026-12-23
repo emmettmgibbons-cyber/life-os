@@ -1,45 +1,185 @@
-import { ArrowRight, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { hrefFor } from '../hooks/useHashRoute'
+import { ArrowRight, ListOrdered, NotebookPen, Search, WalletCards, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { hrefFor, type Route } from '../hooks/useHashRoute'
 import { cn } from '../lib/cn'
-import { frameworkOf, homeStages, OBJECTIONS, search, skillsIn, type Funnel, type Skill } from '../lib/funnel'
-import { useNotes } from '../lib/notes'
-import { Quiet } from '../ui'
+import { dayLabel } from '../lib/format'
+import { bySort, KNOWN, newestFirst, noteTitle, partsOf, search, type Hit } from '../lib/book'
+import { useBook } from '../lib/store'
+import { supabase } from '../lib/supabase'
+import { Button, Quiet, Select } from '../ui'
+import { CardStack } from './CardStack'
+import type { Kind } from './QuickAdd'
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+const KEY = 'life-os:on-call'
 
-/** An objection: what they say, and the first thing you say back. */
-function BigCard({ f, s }: { f: Funnel; s: Skill }) {
-  const fw = frameworkOf(f, s)
+function greeting() {
+  const h = new Date().getHours()
+  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+let savedName: string | null = null
+/** The name saved in the account, if there is one. */
+function useName() {
+  const [name, setName] = useState(savedName ?? '')
+  useEffect(() => {
+    if (savedName !== null) return
+    supabase
+      .from('settings')
+      .select('display_name')
+      .maybeSingle()
+      .then(({ data }) => {
+        savedName = (data?.display_name as string | undefined)?.trim() ?? ''
+        setName(savedName)
+      })
+  }, [])
+  return name
+}
+
+function Panel({ title, all, children, className }: { title: string; all?: Route; children: ReactNode; className?: string }) {
   return (
-    <a href={hrefFor({ page: 'topic', id: s.id })} className="glass glass-hover flex min-h-[148px] flex-col p-5">
-      <h3 className="text-[16px] text-text">{s.name}</h3>
-      <p className="mt-2 line-clamp-3 text-[14px] leading-relaxed text-text-2">{s.lines[0]?.text ?? (s.description || 'Nothing written yet.')}</p>
-      <p className="mt-auto flex flex-wrap gap-x-3 pt-4 text-[12px] text-muted">
-        {fw && <span className="text-accent">{fw.name}</span>}
-        <span>{count(s.lines.length, 'line')}</span>
-        {s.notes.length > 0 && <span>{count(s.notes.length, 'note')}</span>}
-      </p>
-    </a>
+    <section className={cn('panel flex min-w-0 flex-col p-5', className)}>
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <h2 className="text-[15px] text-text">{title}</h2>
+        {all && (
+          <a href={hrefFor(all)} aria-label={`See all: ${title}`} className="flex items-center gap-1 text-[13px] text-muted transition-colors hover:text-text-2">
+            See all <ArrowRight aria-hidden size={13} strokeWidth={1.5} />
+          </a>
+        )}
+      </div>
+      {children}
+    </section>
   )
 }
 
+/** The framework you are using right now, one part at a time, in type you can read while talking. */
+function OnCall({ add }: { add: (k: Kind) => void }) {
+  const { book } = useBook()
+  const frameworks = bySort(book.frameworks)
+  const [chosen, setChosen] = useState(() => localStorage.getItem(KEY))
+  const [at, setAt] = useState(0)
+  const f = frameworks.find((x) => x.id === chosen) ?? frameworks[0]
+  if (!f)
+    return (
+      <Panel title="On a call">
+        <div className="my-auto flex flex-col items-center pb-6">
+          <Quiet title="No frameworks yet">A framework is what you follow on a call, part by part.</Quiet>
+          <Button onClick={() => add('framework')}>Add a framework</Button>
+        </div>
+      </Panel>
+    )
+  const parts = partsOf(book, f.id)
+  const i = Math.min(at, Math.max(0, parts.length - 1))
+  const part = parts[i]
+  return (
+    <section aria-label="On a call" className="panel flex min-w-0 flex-col p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[15px] text-text">On a call</h2>
+        <div className="w-full sm:w-[240px]">
+          <Select
+            aria-label="Framework to follow"
+            value={f.id}
+            onChange={(e) => {
+              setChosen(e.target.value)
+              localStorage.setItem(KEY, e.target.value)
+              setAt(0)
+            }}
+          >
+            {frameworks.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+      {!part ? (
+        <Quiet title="This framework has no parts yet" className="my-auto">
+          Open it under Frameworks to add the first one.
+        </Quiet>
+      ) : (
+        <div className="mt-5 grid min-h-0 flex-1 gap-6 md:grid-cols-[180px_1fr]">
+          <ol className="flex gap-1.5 md:flex-col md:gap-0.5">
+            {parts.map((p, k) => (
+              <li key={p.id} className="max-md:flex-1">
+                <button
+                  type="button"
+                  aria-current={k === i ? 'step' : undefined}
+                  aria-label={`Part ${k + 1}: ${p.title}`}
+                  onClick={() => setAt(k)}
+                  className={cn('w-full rounded-[10px] text-left text-[13px] transition-colors max-md:py-2 md:flex md:gap-2.5 md:px-2.5 md:py-2', k === i ? 'text-text md:bg-white/[0.07]' : 'text-muted hover:text-text-2')}
+                >
+                  <span aria-hidden className={cn('block h-1 rounded-full md:hidden', k <= i ? 'bg-card-1' : 'bg-white/10')} />
+                  <span aria-hidden className="num w-4 shrink-0 max-md:hidden">
+                    {k + 1}
+                  </span>
+                  <span className="max-md:hidden">{p.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex min-w-0 flex-col md:h-[330px]">
+            <div className="thin-scroll min-h-0 flex-1 overflow-y-auto max-md:min-h-[190px]" tabIndex={0} aria-live="polite">
+              <h3 className="text-[13px] text-card-1">{part.title}</h3>
+              {part.say && <p className="mt-2 whitespace-pre-wrap break-words text-[18px] leading-[1.55] text-text">{part.say}</p>}
+              {part.tip && <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-text-2">{part.tip}</p>}
+              {!part.say && !part.tip && <p className="mt-2 text-[14px] text-muted">Nothing written here yet.</p>}
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <Button disabled={i === 0} onClick={() => setAt(i - 1)}>
+                Back
+              </Button>
+              <Button variant="primary" onClick={() => setAt(i + 1 < parts.length ? i + 1 : 0)}>
+                {i + 1 < parts.length ? 'Next' : 'Start over'}
+              </Button>
+              <a href={hrefFor({ page: 'framework', id: f.id })} className="ml-auto text-[13px] text-muted transition-colors hover:text-text-2">
+                Edit
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Progress() {
+  const { book } = useBook()
+  const total = book.cards.length
+  const known = book.cards.filter((c) => c.level >= KNOWN).length
+  const BARS = 32
+  const lit = total ? Math.round((known / total) * BARS) : 0
+  return (
+    <Panel title="Cards you know" all={{ page: 'cards' }}>
+      <p className="text-[28px] leading-none tracking-[-0.02em] text-text">
+        {known} <span className="text-[16px] text-muted">of {total}</span>
+      </p>
+      <div aria-hidden className="mt-5 flex h-6 gap-[3px]">
+        {Array.from({ length: BARS }, (_, i) => (
+          <span key={i} className={cn('flex-1 rounded-full', i < lit ? 'bg-card-1' : 'bg-white/[0.08]')} />
+        ))}
+      </div>
+      <p className="mt-4 text-[13px] leading-relaxed text-muted">A card counts once you get it right twice in a row.</p>
+    </Panel>
+  )
+}
+
+const KIND: Record<Hit['kind'], string> = { card: 'Card', framework: 'Framework', note: 'Note' }
+const target = (h: Hit): Route => (h.kind === 'card' ? { page: 'cards', id: h.id } : { page: h.kind, id: h.id })
+
 function Results({ query }: { query: string }) {
-  const { funnel } = useNotes()
-  const hits = useMemo(() => search(funnel, query), [funnel, query])
+  const { book } = useBook()
+  const hits = useMemo(() => search(book, query), [book, query])
   if (!hits.length) return <Quiet title={`Nothing found for “${query.trim()}”`}>Try fewer words, or press Add to write it down.</Quiet>
   return (
     <ul aria-label="Search results" className="panel overflow-hidden">
       {hits.map((h) => (
         <li key={h.id} className="border-b border-line last:border-0">
-          <a href={hrefFor({ page: h.kind, id: h.id })} className="flex flex-col gap-1 px-5 py-3.5 transition-colors hover:bg-white/[0.03]">
-            <span className="text-[15px] text-text">{h.title}</span>
-            {h.text && (
-              <span className="line-clamp-2 text-[13px] leading-relaxed text-text-2">
-                <span className="text-muted">{h.where}: </span>
-                {h.text}
-              </span>
-            )}
+          <a href={hrefFor(target(h))} className="flex flex-col gap-1 px-5 py-3.5 transition-colors hover:bg-white/[0.03]">
+            <span className="flex items-baseline gap-3 text-[15px] text-text">
+              <span className="min-w-0 truncate">{h.title}</span>
+              <span className="ml-auto shrink-0 text-[12px] text-muted">{KIND[h.kind]}</span>
+            </span>
+            {h.text && <span className="line-clamp-3 text-[14px] leading-relaxed text-text-2">{h.text}</span>}
           </a>
         </li>
       ))}
@@ -50,15 +190,16 @@ function Results({ query }: { query: string }) {
 /** Kept while you open a result and come back. */
 let lastQuery = ''
 
-export function Home() {
-  const { funnel } = useNotes()
+export function Home({ add }: { add: (k: Kind) => void }) {
+  const { book } = useBook()
+  const name = useName()
   const [query, setQuery] = useState(lastQuery)
   const box = useRef<HTMLInputElement>(null)
   lastQuery = query
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || (e.target as HTMLElement).closest('input, textarea, select, [role=dialog]')) return
+      if (e.key !== '/' || (e.target as HTMLElement).closest('input, textarea, select, dialog')) return
       e.preventDefault()
       box.current?.focus()
     }
@@ -66,9 +207,29 @@ export function Home() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const actions: [Kind, string, LucideIcon][] = [
+    ['note', 'Note', NotebookPen],
+    ['card', 'Card', WalletCards],
+    ['framework', 'Framework', ListOrdered],
+  ]
+  const notes = newestFirst(book.notes).slice(0, 5)
+
   return (
-    <div className="flex flex-col gap-10">
-      <h1 className="sr-only">Sales notes</h1>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <h1 className="text-[26px] leading-tight text-text">
+          {greeting()}
+          {name && `, ${name}`}
+        </h1>
+        <div className="flex gap-2 max-sm:hidden">
+          {actions.map(([kind, label, Icon]) => (
+            <button key={kind} type="button" onClick={() => add(kind)} className="flex h-9 items-center gap-2 rounded-full border border-line bg-white/[0.04] px-4 text-[13px] text-text transition-colors hover:border-line-2 hover:bg-white/[0.07]">
+              <Icon aria-hidden size={14} strokeWidth={1.6} /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div role="search" className="relative">
         <Search aria-hidden size={17} strokeWidth={1.5} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
         <input
@@ -77,10 +238,10 @@ export function Home() {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
           placeholder="What did they say?"
-          aria-label="Search objections, lines, notes and frameworks"
+          aria-label="Search cards, frameworks and notes"
           enterKeyHint="search"
           autoComplete="off"
-          className="h-13 w-full rounded-[14px] border border-line bg-white/[0.04] pl-11 pr-12 text-[16px] text-text outline-none transition-colors placeholder:text-muted hover:border-line-2 focus:border-white/25"
+          className="h-12 w-full rounded-full border border-line bg-white/[0.04] pl-11 pr-12 text-[15px] text-text outline-none transition-colors placeholder:text-muted hover:border-line-2 focus:border-white/25"
         />
         {query && (
           <button type="button" aria-label="Clear search" onClick={() => (setQuery(''), box.current?.focus())} className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-text">
@@ -92,41 +253,32 @@ export function Home() {
       {query.trim() ? (
         <Results query={query} />
       ) : (
-        homeStages(funnel).map((stage) => {
-          const skills = skillsIn(funnel, stage.id)
-          const big = stage.slug === OBJECTIONS
-          return (
-            <section key={stage.id} aria-labelledby={stage.id}>
-              <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
-                <h2 id={stage.id} className={cn('text-text', big ? 'text-[22px]' : 'text-[16px]')}>
-                  {stage.name}
-                </h2>
-                <p className="text-[13px] text-muted">{stage.purpose}</p>
-              </div>
-              {!skills.length ? (
-                <p className="text-[13px] text-muted">Nothing here yet. Press Add to start.</p>
-              ) : big ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {skills.map((s) => (
-                    <BigCard key={s.id} f={funnel} s={s} />
-                  ))}
-                </div>
-              ) : (
-                <ul className="panel overflow-hidden">
-                  {skills.map((s) => (
-                    <li key={s.id} className="border-b border-line last:border-0">
-                      <a href={hrefFor({ page: 'topic', id: s.id })} className="group flex min-h-12 items-center gap-4 px-5 py-2.5 transition-colors hover:bg-white/[0.03]">
-                        <span className="text-[14px] text-text">{s.name}</span>
-                        <span className="ml-auto shrink-0 text-[12px] text-muted">{s.notes.length > 0 ? count(s.notes.length, 'note') : ''}</span>
-                        <ArrowRight aria-hidden size={14} strokeWidth={1.5} className="shrink-0 text-muted transition-colors group-hover:text-text-2" />
+        <>
+          <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+            <CardStack onAdd={() => add('card')} />
+            <OnCall add={add} />
+          </div>
+          <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+            <Progress />
+            <Panel title="Latest notes" all={{ page: 'notes' }}>
+              {notes.length ? (
+                <ul className="-mx-2">
+                  {notes.map((n) => (
+                    <li key={n.id}>
+                      <a href={hrefFor({ page: 'note', id: n.id })} className="flex min-h-10 items-center gap-4 rounded-[10px] px-2 text-[14px] transition-colors hover:bg-white/[0.04]">
+                        <span className="min-w-0 flex-1 truncate text-text">{noteTitle(n)}</span>
+                        <span className="hidden max-w-[30%] truncate text-[13px] text-muted sm:block">{book.note_areas.find((a) => a.id === n.area_id)?.name}</span>
+                        <span className="shrink-0 text-[13px] text-muted">{dayLabel(n.updated_at.slice(0, 10), { month: 'short', day: 'numeric' })}</span>
                       </a>
                     </li>
                   ))}
                 </ul>
+              ) : (
+                <p className="text-[14px] text-muted">Nothing yet. After your next call, write two sentences: where did it turn, and what will you say there next time?</p>
               )}
-            </section>
-          )
-        })
+            </Panel>
+          </div>
+        </>
       )}
     </div>
   )
