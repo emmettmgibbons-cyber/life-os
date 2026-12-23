@@ -7,7 +7,7 @@ const key = (id: string) => `life-os:level:${id}`
 /** The level of a framework you were last on, or its simplest one. */
 export function levelFor(book: Book, frameworkId: string): Level {
   const saved = Number(localStorage.getItem(key(frameworkId)))
-  return (saved >= 1 && saved <= 3 ? saved : (levelsOf(book, frameworkId)[0]?.value ?? 1)) as Level
+  return (saved >= 1 && saved <= 4 ? saved : (levelsOf(book, frameworkId)[0]?.value ?? 1)) as Level
 }
 export const rememberLevel = (frameworkId: string, l: Level) => localStorage.setItem(key(frameworkId), String(l))
 

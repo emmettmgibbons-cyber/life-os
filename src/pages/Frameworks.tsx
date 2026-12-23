@@ -7,12 +7,12 @@ import type { Kind } from './QuickAdd'
 
 /** One framework for each situation you end up in. */
 export function Frameworks({ add }: { add: (k: Kind) => void }) {
-  const { book } = useBook()
+  const { view: book, side } = useBook()
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] leading-tight text-text">Frameworks</h1>
+          <h1 className="text-[26px] leading-tight text-text">{side === 'cold' ? 'Cold call' : 'Closing meeting'} frameworks</h1>
           <p className="mt-1 text-[14px] text-muted">One for each situation. Change any part, or add your own.</p>
         </div>
         <Button onClick={() => add('framework')}>
@@ -37,7 +37,7 @@ export function Frameworks({ add }: { add: (k: Kind) => void }) {
           })}
         </ul>
       ) : (
-        <Quiet title="No frameworks yet">Make one for each situation: a cold call, a price worry, someone who went quiet.</Quiet>
+        <Quiet title="No frameworks yet">Make one for each situation you end up in.</Quiet>
       )}
     </div>
   )

@@ -201,7 +201,7 @@ create table if not exists public.framework_parts (
   created_at timestamptz not null default now()
 );
 
--- level: 1 simple, 2 advanced, 3 super advanced.
+-- level: 1 simple, 2 medium, 3 advanced, 4 insanely advanced (widened below).
 -- replies: [{"they": "...", "you": "..."}], what to say to each way they might answer
 alter table public.framework_parts add column if not exists level smallint not null default 1 check (level between 1 and 3);
 alter table public.framework_parts add column if not exists replies jsonb not null default '[]' check (jsonb_typeof(replies) = 'array' and length(replies::text) <= 30000);
@@ -248,6 +248,18 @@ create table if not exists public.notes (
   updated_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+
+-- side: 'cold', 'closing', or empty for both
+alter table public.frameworks add column if not exists side text check (side in ('cold', 'closing'));
+alter table public.cards add column if not exists side text check (side in ('cold', 'closing'));
+alter table public.notes add column if not exists side text check (side in ('cold', 'closing'));
+-- who the example is about
+alter table public.frameworks add column if not exists example text not null default '' check (char_length(example) <= 120);
+alter table public.framework_parts add column if not exists goal text not null default '' check (char_length(goal) <= 300);
+alter table public.framework_parts add column if not exists example text not null default '' check (char_length(example) <= 10000);
+-- level: 1 simple, 2 medium, 3 advanced, 4 insanely advanced
+alter table public.framework_parts drop constraint if exists framework_parts_level_check;
+alter table public.framework_parts add constraint framework_parts_level_check check (level between 1 and 4);
 
 create index if not exists frameworks_user_idx on public.frameworks (user_id);
 create index if not exists framework_parts_user_idx on public.framework_parts (user_id);

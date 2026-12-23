@@ -4,11 +4,12 @@ import { hrefFor, type Route } from '../hooks/useHashRoute'
 import { useLevel } from '../hooks/useLevel'
 import { cn } from '../lib/cn'
 import { dayLabel } from '../lib/format'
-import { bySort, KNOWN, newestFirst, noteTitle, partsOf, search, type Hit, type Level } from '../lib/book'
+import { bySort, KNOWN, newestFirst, noteTitle, partsOf, search, SIDES, type Hit, type Level } from '../lib/book'
 import { useBook } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { Button, Quiet, Segmented, Select } from '../ui'
 import { CardStack } from './CardStack'
+import { asTalk, asTips, withBlanks } from './parts'
 import type { Kind } from './QuickAdd'
 import { StreakBand } from './Streak'
 
@@ -55,9 +56,9 @@ function Panel({ title, all, children, className }: { title: string; all?: Route
 
 /** The framework you are using right now, one part at a time, in type you can read while talking. */
 function OnCall({ add }: { add: (k: Kind) => void }) {
-  const { book } = useBook()
+  const { view: book, side } = useBook()
   const frameworks = bySort(book.frameworks)
-  const [chosen, setChosen] = useState(() => localStorage.getItem(KEY))
+  const [chosen, setChosen] = useState(() => localStorage.getItem(`${KEY}:${side}`))
   const [at, setAt] = useState(0)
   const f = frameworks.find((x) => x.id === chosen) ?? frameworks[0]
   const { level: saved, setLevel, written } = useLevel(f?.id)
@@ -77,14 +78,14 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
   return (
     <section aria-label="On a call" className="panel flex min-w-0 flex-col p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] text-text">On a call</h2>
+        <h2 className="text-[15px] text-text">{side === 'closing' ? 'In the meeting' : 'On a call'}</h2>
         <div className="w-full sm:w-[240px]">
           <Select
             aria-label="Framework to follow"
             value={f.id}
             onChange={(e) => {
               setChosen(e.target.value)
-              localStorage.setItem(KEY, e.target.value)
+              localStorage.setItem(`${KEY}:${side}`, e.target.value)
               setAt(0)
             }}
           >
@@ -135,11 +136,18 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
               </li>
             ))}
           </ol>
-          <div className={cn('flex min-w-0 flex-col', parts.some((p) => p.replies.length) ? 'md:h-[480px]' : 'md:h-[330px]')}>
+          <div className={cn('flex min-w-0 flex-col', parts.some((p) => p.replies.length) ? 'md:h-[560px]' : 'md:h-[480px]')}>
             <div className="thin-scroll min-h-0 flex-1 overflow-y-auto max-md:min-h-[190px]" tabIndex={0} aria-live="polite">
               <h3 className="text-[13px] text-card-1">{part.title}</h3>
-              {part.say && <p className="mt-2 whitespace-pre-wrap break-words text-[18px] leading-[1.55] text-text">{part.say}</p>}
-              {part.tip && <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-text-2">{part.tip}</p>}
+              {part.goal && <p className="mt-1 text-[15px] text-text-2">{part.goal}</p>}
+              {part.say && <p className="mt-3 whitespace-pre-wrap break-words text-[18px] leading-[1.55] text-text">{withBlanks(part.say)}</p>}
+              {part.example && (
+                <div className="mt-4 rounded-[16px] bg-paper p-4 text-ink">
+                  <p className="text-[12px] text-ink/60">Example{f.example && `: ${f.example}`}</p>
+                  <div className="mt-1 whitespace-pre-wrap break-words text-[17px] leading-[1.5]">{asTalk(part.example)}</div>
+                </div>
+              )}
+              {part.tip && <div className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-text-2">{asTips(part.tip)}</div>}
               {part.replies.length > 0 && (
                 <div key={part.id} className="mt-5 grid items-start gap-1.5 xl:grid-cols-2">
                   {part.replies.map((r, k) => (
@@ -153,7 +161,7 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
                   ))}
                 </div>
               )}
-              {!part.say && !part.tip && !part.replies.length && <p className="mt-2 text-[14px] text-muted">Nothing written here yet.</p>}
+              {!part.say && !part.goal && !part.example && !part.tip && !part.replies.length && <p className="mt-2 text-[14px] text-muted">Nothing written here yet.</p>}
             </div>
             <div className="mt-4 flex items-center gap-2">
               <Button disabled={i === 0} onClick={() => setAt(i - 1)}>
@@ -174,7 +182,7 @@ function OnCall({ add }: { add: (k: Kind) => void }) {
 }
 
 function Progress() {
-  const { book } = useBook()
+  const { view: book } = useBook()
   const total = book.cards.length
   const known = book.cards.filter((c) => c.level >= KNOWN).length
   const BARS = 32
@@ -198,8 +206,10 @@ const KIND: Record<Hit['kind'], string> = { card: 'Card', framework: 'Framework'
 const target = (h: Hit): Route => (h.kind === 'card' ? { page: 'cards', id: h.id } : { page: h.kind, id: h.id })
 
 function Results({ query }: { query: string }) {
-  const { book } = useBook()
-  const hits = useMemo(() => search(book, query), [book, query])
+  const { book, side } = useBook()
+  // this side first, then the rest: on a call you want the answer wherever it is
+  const other = (h: Hit) => Boolean(h.side && h.side !== side)
+  const hits = useMemo(() => search(book, query).sort((a, b) => Number(other(a)) - Number(other(b))), [book, query, side])
   if (!hits.length) return <Quiet title={`Nothing found for “${query.trim()}”`}>Try fewer words, or press Add to write it down.</Quiet>
   return (
     <ul aria-label="Search results" className="panel overflow-hidden">
@@ -208,7 +218,7 @@ function Results({ query }: { query: string }) {
           <a href={hrefFor(target(h))} className="flex flex-col gap-1 px-5 py-3.5 transition-colors hover:bg-white/[0.03]">
             <span className="flex items-baseline gap-3 text-[15px] text-text">
               <span className="min-w-0 truncate">{h.title}</span>
-              <span className="ml-auto shrink-0 text-[12px] text-muted">{KIND[h.kind]}</span>
+              <span className="ml-auto shrink-0 text-[12px] text-muted">{KIND[h.kind]}{other(h) && `, ${SIDES.find((s) => s.value === h.side)?.label.toLowerCase()}`}</span>
             </span>
             {h.text && <span className="line-clamp-3 text-[14px] leading-relaxed text-text-2">{h.text}</span>}
           </a>
@@ -222,7 +232,7 @@ function Results({ query }: { query: string }) {
 let lastQuery = ''
 
 export function Home({ add }: { add: (k: Kind) => void }) {
-  const { book } = useBook()
+  const { view: book, side } = useBook()
   const name = useName()
   const [query, setQuery] = useState(lastQuery)
   const box = useRef<HTMLInputElement>(null)
@@ -287,8 +297,8 @@ export function Home({ add }: { add: (k: Kind) => void }) {
         <>
           <StreakBand add={add} />
           <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
-            <CardStack onAdd={() => add('card')} />
-            <OnCall add={add} />
+            <CardStack key={side} onAdd={() => add('card')} />
+            <OnCall key={`call-${side}`} add={add} />
           </div>
           <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
             <Progress />

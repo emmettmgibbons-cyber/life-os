@@ -4,6 +4,7 @@ import { hrefFor, type Route } from '../hooks/useHashRoute'
 import { cn } from '../lib/cn'
 import { afterVoice, isListening } from '../lib/voice'
 import { Button, Voice } from '../ui'
+import { SIDES, type Side } from '../lib/book'
 
 export const AREA =
   'thin-scroll w-full resize-none rounded-[var(--radius-control)] border border-line bg-white/[0.03] px-3 py-2 text-[14px] leading-relaxed text-text outline-none transition-colors placeholder:text-muted hover:border-line-2 focus:border-white/25'
@@ -37,7 +38,7 @@ export function Block({ title, right, children, className }: { title: string; ri
  * One-line text also saves on Enter; longer text on Ctrl or Cmd+Enter. Esc cancels.
  * If saving fails, the field opens again with your words still in it.
  */
-export function Editable({ value, onSave, label, multiline, placeholder, max, className }: { value: string; onSave: (v: string) => Promise<boolean>; label: string; multiline?: boolean; placeholder?: string; max: number; className?: string }) {
+export function Editable({ value, onSave, label, multiline, placeholder, max, className, render, quiet = '!text-muted' }: { value: string; onSave: (v: string) => Promise<boolean>; label: string; multiline?: boolean; placeholder?: string; max: number; className?: string; render?: (v: string) => ReactNode; quiet?: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   const cancelled = useRef(false)
   const commit = async () => {
@@ -51,8 +52,8 @@ export function Editable({ value, onSave, label, multiline, placeholder, max, cl
   latest.current = commit
   if (draft === null)
     return (
-      <button type="button" title="Edit" aria-label={`Edit ${label}: ${value || 'empty'}`} onClick={() => setDraft(value)} className={cn('block w-full cursor-text whitespace-pre-wrap break-words text-left', className, !value && '!text-muted')}>
-        {value || placeholder}
+      <button type="button" title="Edit" aria-label={`Edit ${label}: ${value || 'empty'}`} onClick={() => setDraft(value)} className={cn('block w-full cursor-text whitespace-pre-wrap break-words text-left', className, !value && quiet)}>
+        {value ? (render?.(value) ?? value) : placeholder}
       </button>
     )
   return (
@@ -123,3 +124,51 @@ export const moved = (ids: string[], i: number, dir: -1 | 1) => {
   ;[next[i], next[i + dir]] = [next[i + dir], next[i]]
   return next
 }
+
+/** Which half of the app something belongs to. */
+export function SidePick({ label, value, onChange }: { label: string; value: Side | null; onChange: (s: Side | null) => void }) {
+  return (
+    <select aria-label={`Where ${label} shows`} value={value ?? ''} onChange={(e) => onChange((e.target.value || null) as Side | null)} className="-ml-1 mt-2 h-8 max-w-full cursor-pointer rounded-[8px] bg-transparent px-1 text-[12px] text-muted outline-none hover:text-text-2 focus-visible:outline-2 focus-visible:outline-line-2">
+      {SIDES.map((s) => (
+        <option key={s.value} value={s.value}>
+          {s.label}
+        </option>
+      ))}
+      <option value="">Both</option>
+    </select>
+  )
+}
+
+/** Words with [blanks] to fill in. */
+export const withBlanks = (s: string) =>
+  s.split(/(\[[^\]\n]+\])/).map((x, i) =>
+    i % 2 ? (
+      <span key={i} className="rounded-[6px] bg-card-1/15 px-1.5 text-card-1">
+        {x.slice(1, -1)}
+      </span>
+    ) : (
+      x
+    ),
+  )
+
+/** Several lines become a list. */
+export const asTips = (s: string) => {
+  const lines = s.split('\n').filter((l) => l.trim())
+  if (lines.length < 2) return s
+  return lines.map((l, i) => (
+    <span key={i} className="mb-1 flex gap-2">
+      <span aria-hidden className="text-card-1">
+        •
+      </span>
+      <span className="min-w-0">{l}</span>
+    </span>
+  ))
+}
+
+/** Lines that start with "Them:" are the other person talking. */
+export const asTalk = (s: string) =>
+  s.split('\n').map((l, i) => (
+    <span key={i} className={cn('block min-h-[0.5lh]', /^them:/i.test(l) && 'text-[0.94em] text-[#9a3a20]')}>
+      {l}
+    </span>
+  ))

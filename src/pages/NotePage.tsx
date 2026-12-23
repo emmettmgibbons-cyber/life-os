@@ -3,19 +3,19 @@ import { go } from '../hooks/useHashRoute'
 import { bySort, MAX, type Note } from '../lib/book'
 import { useBook } from '../lib/store'
 import { Button, Select, Voice } from '../ui'
-import { Back, DeleteButton, GROW } from './parts'
+import { Back, DeleteButton, GROW, SidePick } from './parts'
 
-type Draft = Pick<Note, 'title' | 'body' | 'area_id'>
-const same = (a: Draft, b: Draft) => a.title === b.title && a.body === b.body && a.area_id === b.area_id
+type Draft = Pick<Note, 'title' | 'body' | 'area_id' | 'side'>
+const same = (a: Draft, b: Draft) => a.title === b.title && a.body === b.body && a.area_id === b.area_id && a.side === b.side
 type State = 'saved' | 'saving' | 'failed'
 
 /** A page to write on. Saves by itself a moment after you stop typing. A new note is created with its first words. */
 export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
-  const { book, add, patch, remove } = useBook()
+  const { book, side, setSide, add, patch, remove } = useBook()
   const areas = bySort(book.note_areas)
   const found = book.notes.find((n) => n.id === id)
-  const start: Draft = found ?? { title: '', body: '', area_id: areas.some((a) => a.id === areaId) ? areaId! : null }
-  const [draft, setDraft] = useState<Draft>({ title: start.title, body: start.body, area_id: start.area_id })
+  const start: Draft = found ?? { title: '', body: '', area_id: areas.some((a) => a.id === areaId) ? areaId! : null, side }
+  const [draft, setDraft] = useState<Draft>({ title: start.title, body: start.body, area_id: start.area_id, side: start.side })
   const [state, setState] = useState<State>('saved')
 
   const latest = useRef(draft)
@@ -55,7 +55,7 @@ export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
   // changed on another device while nothing here is unsaved: show the newer copy
   useEffect(() => {
     if (!found || busy.current || !same(latest.current, saved.current)) return
-    const next = { title: found.title, body: found.body, area_id: found.area_id }
+    const next = { title: found.title, body: found.body, area_id: found.area_id, side: found.side }
     if (same(next, saved.current)) return
     saved.current = next
     setDraft(next)
@@ -123,8 +123,8 @@ export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
         style={GROW}
       />
       </Voice>
-      <div className="mt-8 flex items-center justify-between gap-4 border-t border-line pt-4">
-        <div className="w-[220px]">
+      <div className="mt-8 flex items-center gap-3 border-t border-line pt-4">
+        <div className="min-w-0 flex-1 sm:max-w-[220px]">
           <Select aria-label="Area" value={draft.area_id ?? ''} onChange={(e) => setDraft({ ...draft, area_id: e.target.value || null })}>
             <option value="">No area</option>
             {areas.map((a) => (
@@ -134,6 +134,15 @@ export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
             ))}
           </Select>
         </div>
+        <SidePick
+          label="this note"
+          value={draft.side}
+          onChange={(s) => {
+            setDraft({ ...draft, side: s })
+            if (s) setSide(s)
+          }}
+        />
+        <span className="ml-auto" />
         <DeleteButton
           label="this note"
           onDelete={() => {

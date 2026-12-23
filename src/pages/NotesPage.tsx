@@ -12,7 +12,7 @@ const tab = (on: boolean) => cn('flex h-10 shrink-0 items-center gap-3 rounded-[
 
 /** Areas on the side, notes in the middle. */
 export function NotesPage({ areaId }: { areaId?: string }) {
-  const { book, add, patch, remove } = useBook()
+  const { view: book, add, patch, remove } = useBook()
   const [name, setName] = useState('')
   const areas = bySort(book.note_areas)
   const area = areas.find((a) => a.id === areaId)

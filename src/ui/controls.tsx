@@ -56,7 +56,7 @@ export function Segmented<T extends string>({ id, options, value, onChange, labe
     <div
       role="tablist"
       aria-label={label}
-      className="inline-flex rounded-full border border-line bg-white/[0.02] p-0.5"
+      className="inline-flex max-w-full rounded-full border border-line bg-white/[0.02] p-0.5"
       onKeyDown={(e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
         e.preventDefault()
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({ id, options, value, onChange, labe
       {options.map((o) => {
         const active = o.value === value
         return (
-          <button key={o.value} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} onClick={() => onChange(o.value)} className="relative rounded-full px-3 py-1 text-[12px]">
+          <button key={o.value} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} onClick={() => onChange(o.value)} className="relative whitespace-nowrap rounded-full px-3 py-1 text-[12px] max-sm:px-2">
             {active && <motion.span layoutId={`seg-${id}`} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 rounded-full bg-white/[0.09]" />}
             <span className={cn('relative transition-colors', active ? 'text-text' : 'text-muted hover:text-text-2')}>{o.label}</span>
           </button>

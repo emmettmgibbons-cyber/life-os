@@ -2,11 +2,12 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { go } from '../hooks/useHashRoute'
 import { useLevel } from '../hooks/useLevel'
-import { LEVELS, MAX, MAX_REPLIES, nextSort, partsOf, type Framework, type Level, type Part, type Reply } from '../lib/book'
+import { LEVELS, MAX, MAX_REPLIES, newPart, nextSort, partsOf, type Framework, type Level, type Part, type Reply } from '../lib/book'
+import { cn } from '../lib/cn'
 import { useBook } from '../lib/store'
 import { sendAfterVoice } from '../lib/voice'
 import { Button, Quiet, Segmented, Voice } from '../ui'
-import { AREA, Back, DeleteButton, Editable, MoveButtons, moved, QUIET_ACTIONS } from './parts'
+import { AREA, asTalk, asTips, Back, DeleteButton, Editable, MoveButtons, moved, QUIET_ACTIONS, SidePick, withBlanks } from './parts'
 
 /** What to say back to each way they might answer. */
 function Replies({ part, n }: { part: Part; n: number }) {
@@ -21,7 +22,7 @@ function Replies({ part, n }: { part: Part; n: number }) {
     if (!(await save([...part.replies, { they: v, you: '' }]))) setThey(v)
   }
   return (
-    <div className="mt-4 flex flex-col gap-2">
+    <div className="mt-2 flex flex-col gap-2">
       {part.replies.length > 0 && (
         <ul aria-label={`Answers to part ${n}`} className="flex flex-col gap-2">
           {part.replies.map((r, i) => (
@@ -57,8 +58,11 @@ function Replies({ part, n }: { part: Part; n: number }) {
   )
 }
 
+/** Wide enough to read, and no lonely last step where it can be helped. */
+const GRID: Record<number, string> = { 1: '', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 5: 'sm:grid-cols-2 lg:grid-cols-5', 6: 'sm:grid-cols-2 lg:grid-cols-3', 9: 'sm:grid-cols-2 lg:grid-cols-3' }
+
 export function FrameworkPage({ framework: f }: { framework: Framework }) {
-  const { book, add, patch, remove, reorder } = useBook()
+  const { book, add, patch, remove, reorder, setSide } = useBook()
   const [title, setTitle] = useState('')
   const [confirm, setConfirm] = useState(false)
   const { level, setLevel, written } = useLevel(f.id)
@@ -70,11 +74,11 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
     const name = title.trim()
     if (!name) return
     setTitle('')
-    if (!(await add('framework_parts', [{ id: crypto.randomUUID(), framework_id: f.id, level, title: name, say: '', tip: '', replies: [], sort: nextSort(parts) }]))) setTitle(name)
+    if (!(await add('framework_parts', [newPart({ framework_id: f.id, level, title: name, sort: nextSort(parts) })]))) setTitle(name)
   }
 
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <header>
         <Back to={{ page: 'frameworks' }}>All frameworks</Back>
         <h1 className="mt-2">
@@ -83,6 +87,13 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
         <div className="mt-1.5">
           <Editable label="description" value={f.description} placeholder="When do you use this?" max={MAX.description} onSave={(description) => patch('frameworks', f.id, { description })} className="text-[15px] leading-relaxed text-text-2" />
         </div>
+        <SidePick
+          label="this framework"
+          value={f.side}
+          onChange={async (side) => {
+            if ((await patch('frameworks', f.id, { side })) && side) setSide(side)
+          }}
+        />
       </header>
 
       <div>
@@ -98,29 +109,34 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
         </div>
       )}
 
-      <ol className="flex flex-col gap-3">
-        {parts.map((p, i) => (
-          <li key={p.id} className="panel group flex gap-4 p-5 max-sm:gap-3 max-sm:p-4">
-            <span aria-hidden className="num grid size-7 shrink-0 place-items-center rounded-full bg-card-1/20 text-[13px] text-card-1">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex min-h-7 items-center gap-2">
-                <h2 className="min-w-0 flex-1">
-                  <Editable label={`title of part ${i + 1}`} value={p.title} max={MAX.name} onSave={async (t) => !t || patch('framework_parts', p.id, { title: t })} className="text-[14px] text-text-2" />
-                </h2>
-                <span className={QUIET_ACTIONS}>
-                  <MoveButtons label={`part ${i + 1}`} first={i === 0} last={i === parts.length - 1} onMove={(dir) => reorder('framework_parts', moved(ids, i, dir), parts)} />
-                  <DeleteButton label={`part ${i + 1}`} onDelete={() => remove('framework_parts', p.id)} />
-                </span>
-              </div>
-              <Editable multiline label={`what to say in part ${i + 1}`} value={p.say} placeholder="What do you say?" max={MAX.say} onSave={(say) => patch('framework_parts', p.id, { say })} className="mt-1.5 text-[17px] leading-[1.55] text-text" />
-              <Editable multiline label={`tip for part ${i + 1}`} value={p.tip} placeholder="Add a tip" max={MAX.tip} onSave={(tip) => patch('framework_parts', p.id, { tip })} className="mt-3 text-[14px] leading-relaxed text-text-2" />
-              {(level === 3 || p.replies.length > 0) && <Replies part={p} n={i + 1} />}
-            </div>
-          </li>
-        ))}
-      </ol>
+      {parts.length > 0 && (
+        <section aria-label="The framework">
+          <h2 className="mb-3 text-[18px] text-text">The framework</h2>
+          <ol className={cn('grid gap-3', GRID[parts.length] ?? 'sm:grid-cols-2 lg:grid-cols-4')}>
+            {parts.map((p, i) => (
+              <li key={p.id} className="panel group flex min-w-0 flex-col p-4">
+                <div className="flex min-h-8 items-center justify-between gap-2">
+                  <span aria-hidden className="num text-[13px] text-card-1">
+                    {i + 1}
+                  </span>
+                  <span className={QUIET_ACTIONS}>
+                    <MoveButtons label={`part ${i + 1}`} first={i === 0} last={i === parts.length - 1} onMove={(dir) => reorder('framework_parts', moved(ids, i, dir), parts)} />
+                    <DeleteButton label={`part ${i + 1}`} onDelete={() => remove('framework_parts', p.id)} />
+                  </span>
+                </div>
+                <h3>
+                  <Editable label={`title of part ${i + 1}`} value={p.title} max={MAX.name} onSave={async (t) => !t || patch('framework_parts', p.id, { title: t })} className="text-[17px] leading-tight text-text" />
+                </h3>
+                <Editable multiline label={`goal of part ${i + 1}`} value={p.goal} placeholder="What is it for?" max={MAX.goal} onSave={(goal) => patch('framework_parts', p.id, { goal })} className="mt-1.5 text-[14px] leading-snug text-text" />
+                <Editable multiline render={asTips} label={`tip for part ${i + 1}`} value={p.tip} placeholder="Add tips, one per line" max={MAX.tip} onSave={(tip) => patch('framework_parts', p.id, { tip })} className="mt-3 text-[14px] leading-snug text-text-2" />
+                <div className="mt-auto pt-3">
+                  <Editable multiline render={withBlanks} label={`what to say in part ${i + 1}`} value={p.say} placeholder="What do you say? Put [blanks] in brackets." max={MAX.say} onSave={(say) => patch('framework_parts', p.id, { say })} className="border-t border-line pt-3 text-[15px] leading-[1.6] text-text" />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <form
         className="flex gap-2"
@@ -134,6 +150,43 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
           Add part
         </Button>
       </form>
+
+      {parts.length > 0 && (
+        <section aria-label="Example" className="rounded-[22px] bg-paper p-6 text-ink max-sm:p-4">
+          <h2 className="flex flex-wrap items-baseline gap-x-2 text-[18px]">
+            Example:
+            <span className="min-w-0 flex-1">
+              <Editable label="who the example is about" value={f.example} placeholder="who is it about?" quiet="!text-ink/60" max={MAX.name} onSave={(example) => patch('frameworks', f.id, { example })} />
+            </span>
+          </h2>
+          <ol className="mt-4 grid gap-4">
+            {parts.map((p, i) => (
+              <li key={p.id} className="grid gap-x-5 gap-y-1 sm:grid-cols-[170px_minmax(0,1fr)]">
+                <span className="pt-0.5 text-[13px] text-ink/65">
+                  {i + 1}. {p.title}
+                </span>
+                <Editable multiline render={asTalk} label={`example for part ${i + 1}`} value={p.example} placeholder="Write the real words. Start a line with Them: for their answer." quiet="!text-ink/60" max={MAX.example} onSave={(example) => patch('framework_parts', p.id, { example })} className="text-[16px] leading-relaxed text-ink" />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {parts.length > 0 && (level >= 3 || parts.some((p) => p.replies.length > 0)) && (
+        <section aria-label="If they say">
+          <h2 className="mb-1 text-[18px] text-text">If they say…</h2>
+          <ol className="grid items-start gap-x-5 lg:grid-cols-2">
+            {parts.map((p, i) => (
+              <li key={p.id} className="mt-3">
+                <p className="text-[13px] text-text-2">
+                  {i + 1}. {p.title}
+                </p>
+                <Replies part={p} n={i + 1} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <div className="flex min-h-9 flex-wrap items-center gap-2 border-t border-line pt-5">
         {confirm ? (
