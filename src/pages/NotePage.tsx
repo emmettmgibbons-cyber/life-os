@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { go } from '../hooks/useHashRoute'
 import { bySort, MAX, type Note } from '../lib/book'
 import { useBook } from '../lib/store'
-import { Button, Select } from '../ui'
+import { Button, Select, Voice } from '../ui'
 import { Back, DeleteButton, GROW } from './parts'
 
 type Draft = Pick<Note, 'title' | 'body' | 'area_id'>
@@ -99,6 +99,7 @@ export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
           )}
         </span>
       </div>
+      <Voice label="title" kind="line" small className="mt-5">
       <textarea
         rows={1}
         value={draft.title}
@@ -106,9 +107,11 @@ export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
         onChange={(e) => setDraft({ ...draft, title: e.target.value.replace(/\n/g, ' ') })}
         placeholder="Title"
         aria-label="Title"
-        className="note-title mt-5 w-full resize-none bg-transparent font-medium leading-tight tracking-[-0.025em] text-text outline-none placeholder:text-muted"
+        className="note-title w-full resize-none bg-transparent font-medium leading-tight tracking-[-0.025em] text-text outline-none placeholder:text-muted"
         style={GROW}
       />
+      </Voice>
+      <Voice label="note" className="mt-4" bar="glass-bar sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-10 -mx-2 rounded-full border border-line p-1.5 pr-5 sm:bottom-5">
       <textarea
         autoFocus={!found}
         value={draft.body}
@@ -116,9 +119,10 @@ export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
         onChange={(e) => setDraft({ ...draft, body: e.target.value })}
         placeholder="Start writing"
         aria-label="Note"
-        className="mt-4 min-h-[45vh] w-full resize-none bg-transparent text-[16px] leading-[1.7] text-text outline-none placeholder:text-muted"
+        className="min-h-[45vh] w-full resize-none bg-transparent text-[16px] leading-[1.7] text-text outline-none placeholder:text-muted"
         style={GROW}
       />
+      </Voice>
       <div className="mt-8 flex items-center justify-between gap-4 border-t border-line pt-4">
         <div className="w-[220px]">
           <Select aria-label="Area" value={draft.area_id ?? ''} onChange={(e) => setDraft({ ...draft, area_id: e.target.value || null })}>

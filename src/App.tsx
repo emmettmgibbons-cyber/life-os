@@ -1,5 +1,5 @@
-import { LayoutDashboard, ListOrdered, NotebookPen, Plus, WalletCards } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Check, LayoutDashboard, ListOrdered, NotebookPen, Plus, WalletCards } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { go, hrefFor, useHashRoute } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
 import { downloadCopy } from './lib/download'
@@ -11,7 +11,7 @@ import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { NotePage } from './pages/NotePage'
 import { NotesPage } from './pages/NotesPage'
-import { QuickAdd, type Kind } from './pages/QuickAdd'
+import { QuickAdd, type Draft, type Kind, type Saved } from './pages/QuickAdd'
 import { Celebration, StreakChip, StreakPage } from './pages/Streak'
 import { Button, Menu, Nav, Quiet, Skeleton } from './ui'
 
@@ -21,6 +21,8 @@ const LINKS = [
   { id: 'cards' as const, label: 'Cards', icon: WalletCards },
   { id: 'notes' as const, label: 'Notes', icon: NotebookPen },
 ]
+/** Add opens on the thing the page is about. */
+const KIND_FOR: Partial<Record<string, Kind>> = { cards: 'card', framework: 'framework', frameworks: 'framework' }
 const PARENT = { framework: 'frameworks', note: 'notes' } as const
 
 function Page({ add }: { add: (k: Kind) => void }) {
@@ -73,7 +75,14 @@ function Shell() {
   const { status, error, saving } = useBook()
   const [adding, setAdding] = useState<Kind | null>(null)
   const [copyError, setCopyError] = useState(false)
+  const [saved, setSaved] = useState<Saved | null>(null)
+  const kept = useRef<Draft | null>(null)
   const close = useCallback(() => setAdding(null), [])
+  useEffect(() => {
+    if (!saved) return
+    const t = window.setTimeout(() => setSaved(null), 7000)
+    return () => window.clearTimeout(t)
+  }, [saved])
 
   return (
     <>
@@ -88,7 +97,7 @@ function Shell() {
               {saving ? 'Saving…' : ''}
             </span>
             {status === 'ready' && <StreakChip />}
-            <Button variant="primary" size="sm" disabled={status !== 'ready'} onClick={() => setAdding('note')}>
+            <Button variant="primary" size="sm" disabled={status !== 'ready'} onClick={() => setAdding(KIND_FOR[route.page] ?? 'note')}>
               <Plus aria-hidden size={13} strokeWidth={2} /> Add
             </Button>
             <Menu
@@ -110,7 +119,18 @@ function Shell() {
         <Page add={setAdding} />
       </main>
       {status === 'ready' && <Celebration />}
-      {adding && <QuickAdd start={adding} onClose={close} />}
+      <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--nav-h)+12px)] z-40 flex justify-center px-4">
+        {saved && (
+          <p className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-full border border-line-2 bg-surface-3 py-2.5 pl-4 pr-5 text-[13px] text-text shadow-2xl">
+            <Check aria-hidden size={15} className="shrink-0 text-pos" />
+            <span className="min-w-0 truncate">{saved.text}</span>
+            <a href={hrefFor(saved.to)} onClick={() => setSaved(null)} className="shrink-0 underline underline-offset-4">
+              Open
+            </a>
+          </p>
+        )}
+      </div>
+      {adding && <QuickAdd start={adding} page={route} kept={kept} onClose={close} onSaved={setSaved} />}
     </>
   )
 }

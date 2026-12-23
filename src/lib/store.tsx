@@ -136,10 +136,14 @@ function useStore(uid: string | undefined) {
       addFramework(framework: Book['frameworks'][number], parts: Book['framework_parts']) {
         return counted(
           run(
-            (b) => ({ ...b, frameworks: [...b.frameworks, framework], framework_parts: [...b.framework_parts, ...parts] }),
+            (b) => ({ ...b, frameworks: [...b.frameworks.filter((f) => f.id !== framework.id), framework], framework_parts: [...b.framework_parts, ...parts] }),
             async () => {
-              const first = await db('frameworks').insert(framework as never)
-              return first.error || !parts.length ? [first] : [await db('framework_parts').insert(parts as never)]
+              // the same id again when you retry, so a half-saved try is finished, not copied
+              const first = await db('frameworks').upsert(framework as never)
+              if (first.error || !parts.length) return [first]
+              const rest = await db('framework_parts').insert(parts as never)
+              if (rest.error) await db('frameworks').delete().eq('id', framework.id)
+              return [rest]
             },
           ),
           'framework',

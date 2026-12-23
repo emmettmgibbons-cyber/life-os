@@ -35,7 +35,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   )
 }
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { 'data-first'?: boolean }) {
   return <input {...rest} className={cn(FIELD, className)} />
 }
 
