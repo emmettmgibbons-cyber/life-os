@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from './auth'
-import { EMPTY, TABLES, type Activity, type Book, type Table } from './book'
+import { EMPTY, onSide, TABLES, type Activity, type Book, type Side, type Table } from './book'
 import { today } from './format'
 import { supabase } from './supabase'
 
@@ -8,7 +8,7 @@ export type Status = 'loading' | 'ready' | 'missing' | 'error'
 type Row<T extends Table> = Book[T][number]
 type DbError = { code?: string; message: string } | null
 
-const CACHE = 'life-os:book:v2'
+const CACHE = 'life-os:book:v3'
 const isMissing = (e: DbError) => Boolean(e && (e.code === 'PGRST205' || e.code === '42P01' || e.code === '42703'))
 const PAGE = 1000
 
@@ -22,13 +22,24 @@ const COLUMNS: { [T in Table]: string } = {
   activity: 'id,day,kind,item_id',
 }
 
-async function readTable(table: Table): Promise<unknown[]> {
+/** Columns added later. Until the database has them, the app still works without them. */
+const ADDED: Partial<Record<Table, Record<string, unknown>>> = {
+  frameworks: { side: null, example: '' },
+  framework_parts: { goal: '', example: '' },
+  cards: { side: null },
+  notes: { side: null },
+}
+const SIDE = 'life-os:side'
+
+async function readTable(table: Table, behind: boolean): Promise<unknown[]> {
+  const added = ADDED[table] ?? {}
+  const columns = [COLUMNS[table], ...(behind ? [] : Object.keys(added))].join(',')
   const rows: unknown[] = []
   // the server hands out at most 1,000 rows at a time
   for (;;) {
-    const { data, error } = await supabase.from(table).select(COLUMNS[table]).order('id').range(rows.length, rows.length + PAGE - 1)
-    if (error) throw Object.assign(new Error(error.message), { missing: isMissing(error) })
-    rows.push(...data)
+    const { data, error } = await supabase.from(table).select(columns).order('id').range(rows.length, rows.length + PAGE - 1)
+    if (error) throw Object.assign(new Error(error.message), { missing: isMissing(error), column: error.code === '42703' })
+    rows.push(...(behind ? (data as unknown as object[]).map((r) => ({ ...added, ...r })) : data))
     if (data.length < PAGE) return rows
   }
 }
@@ -40,13 +51,30 @@ function useStore(uid: string | undefined) {
   const [pending, setPending] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const pendingRef = useRef(0)
+  const [side, setSideState] = useState<Side>(() => (localStorage.getItem(SIDE) === 'closing' ? 'closing' : 'cold'))
+  const setSide = useCallback((s: Side) => {
+    localStorage.setItem(SIDE, s)
+    setSideState(s)
+  }, [])
+  const view = useMemo(() => onSide(book, side), [book, side])
+  /** The database is missing the newest columns. */
+  const [behind, setBehind] = useState(false)
+  const behindRef = useRef(false)
   const bookRef = useRef(book)
   bookRef.current = book
 
   const reload = useCallback(async () => {
     if (!uid) return
     try {
-      const rows = await Promise.all(TABLES.map(readTable))
+      const read = (old: boolean) => Promise.all(TABLES.map((t) => readTable(t, old)))
+      let old = false
+      const rows = await read(false).catch((e) => {
+        if (!(e as { column?: boolean }).column) throw e
+        old = true
+        return read(true)
+      })
+      behindRef.current = old
+      setBehind(old)
       const next = Object.fromEntries(TABLES.map((t, i) => [t, rows[i]])) as unknown as Book
       setBook(next)
       setStatus('ready')
@@ -104,6 +132,10 @@ function useStore(uid: string | undefined) {
       }
     }
     const db = (t: Table) => supabase.from(t as string)
+    /** Leaves out what this database has no place for yet. */
+    const fit = <R extends object>(t: Table, row: R) => (behindRef.current ? Object.fromEntries(Object.entries(row).filter(([k]) => !(k in (ADDED[t] ?? {})))) : row) as never
+    const tooNew = (t: Table, rows: object[]) => behindRef.current && t === 'framework_parts' && (rows as Book['framework_parts']).some((r) => r.level > 3)
+    const refused = { error: { message: 'your database needs the new setup step first' } }
     /** Count this toward today, once per thing per day, after the change itself is saved. */
     const count = async (kind: Activity['kind'], item_id: string) => {
       const day = today()
@@ -126,7 +158,7 @@ function useStore(uid: string | undefined) {
         return counted(
           run(
             (b) => ({ ...b, [table]: [...b[table], ...rows] }),
-            async () => [await db(table).insert(rows as never)],
+            async () => [tooNew(table, rows) ? refused : await db(table).insert(rows.map((r) => fit(table, r)) as never)],
           ),
           KIND[table] ?? false,
           rows[0].id,
@@ -139,9 +171,9 @@ function useStore(uid: string | undefined) {
             (b) => ({ ...b, frameworks: [...b.frameworks.filter((f) => f.id !== framework.id), framework], framework_parts: [...b.framework_parts, ...parts] }),
             async () => {
               // the same id again when you retry, so a half-saved try is finished, not copied
-              const first = await db('frameworks').upsert(framework as never)
+              const first = await db('frameworks').upsert(fit('frameworks', framework))
               if (first.error || !parts.length) return [first]
-              const rest = await db('framework_parts').insert(parts as never)
+              const rest = await db('framework_parts').insert(parts.map((p) => fit('framework_parts', p)) as never)
               if (rest.error) await db('frameworks').delete().eq('id', framework.id)
               return [rest]
             },
@@ -155,10 +187,13 @@ function useStore(uid: string | undefined) {
         const old = bookRef.current.notes.find((n) => n.id === id)
         const c = change as Partial<Book['notes'][number]>
         const wrote = !old || (c.title ?? old.title) !== old.title || (c.body ?? old.body) !== old.body
+        // says so when a change has nowhere to go yet, rather than "Saved"
+        const now = (bookRef.current[table] as { id: string }[]).find((r) => r.id === id) as Record<string, unknown> | undefined
+        const unsaved = behindRef.current && Object.keys(ADDED[table] ?? {}).some((k) => k in change && (change as Record<string, unknown>)[k] !== now?.[k])
         return counted(
           run(
             (b) => ({ ...b, [table]: b[table].map((r) => (r.id === id ? { ...r, ...change } : r)) }),
-            async () => [await db(table).update(change as never).eq('id', id)],
+            async () => (!unsaved ? [await db(table).update(fit(table, change)).eq('id', id)] : [refused]),
           ),
           (wrote && KIND[table]) || false,
           id,
@@ -192,7 +227,7 @@ function useStore(uid: string | undefined) {
     }
   }, [reload])
 
-  return { book, status, saving: pending > 0, error, reload, ...actions }
+  return { book, view, side, setSide, behind, status, saving: pending > 0, error, reload, ...actions }
 }
 
 export type Store = ReturnType<typeof useStore>

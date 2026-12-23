@@ -6,12 +6,12 @@ import { cn } from '../lib/cn'
 export type NavLink<T extends string> = { id: T; label: string; icon: LucideIcon }
 
 /** Top bar on wide screens. On a phone the pages move to a bar at the bottom, within thumb's reach. */
-export function Nav<T extends string>({ links, active, onNavigate, menu }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; menu?: ReactNode }) {
+export function Nav<T extends string>({ links, active, onNavigate, middle, menu }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; middle?: ReactNode; menu?: ReactNode }) {
   return (
     <>
       <header className="glass-bar fixed inset-x-0 top-0 z-40 border-b border-line">
-        <div className="mx-auto flex h-[var(--nav-h)] max-w-[calc(var(--page-max)+2*var(--page-x))] items-center gap-6 px-[var(--page-x)]">
-          <button type="button" onClick={() => onNavigate(links[0].id)} className="flex items-center gap-2.5 text-[14px] font-medium text-text" aria-label="Life OS home">
+        <div className="mx-auto grid h-[var(--nav-h)] max-w-[calc(var(--page-max)+2*var(--page-x))] grid-cols-[1fr_auto] content-center items-center gap-x-6 gap-y-2.5 px-[var(--page-x)] sm:grid-cols-[1fr_auto_1fr]">
+          <button type="button" onClick={() => onNavigate(links[0].id)} className="flex items-center gap-2.5 justify-self-start text-[14px] font-medium text-text" aria-label="Life OS home">
             <span aria-hidden className="relative h-[18px] w-[20px]">
               <span className="absolute inset-x-0 top-0 h-3 rounded-[4px] bg-card-1" />
               <span className="absolute inset-x-0 top-[3.5px] h-3 rounded-[4px] bg-card-2" />
@@ -19,7 +19,12 @@ export function Nav<T extends string>({ links, active, onNavigate, menu }: { lin
             </span>
             Life OS
           </button>
-          <nav aria-label="Pages" className="flex items-center gap-1 max-sm:hidden">
+          <div className="max-sm:order-last max-sm:col-span-2">{middle}</div>
+          <div className="justify-self-end">{menu}</div>
+        </div>
+      </header>
+      <div className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pt-[calc(var(--nav-h)+20px)]">
+          <nav aria-label="Pages" className="-ml-3 flex items-center gap-1 max-sm:hidden">
             {links.map((l) => {
               const on = l.id === active
               return (
@@ -36,9 +41,7 @@ export function Nav<T extends string>({ links, active, onNavigate, menu }: { lin
               )
             })}
           </nav>
-          <div className="ml-auto">{menu}</div>
-        </div>
-      </header>
+      </div>
       <nav aria-label="Pages" className="glass-bar fixed inset-x-0 bottom-0 z-40 grid border-t border-line pb-[env(safe-area-inset-bottom)] sm:hidden" style={{ gridTemplateColumns: `repeat(${links.length}, 1fr)` }}>
         {links.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" aria-current={id === active ? 'page' : undefined} onClick={() => onNavigate(id)} className={cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px]', id === active ? 'text-text' : 'text-muted')}>

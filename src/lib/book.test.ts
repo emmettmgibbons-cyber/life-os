@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { drawOrder, EMPTY, nextSort, noteTitle, parseList, partsOf, search, type Book, type Card } from './book'
+import { drawOrder, EMPTY, nextSort, noteTitle, parseList, partsOf, search, type Book, type Card, onSide } from './book'
 
-const card = (id: string, level: number, practiced_at: string | null = null, sort = 0): Card => ({ id, front: id, back: '', level, practiced_at, sort })
+const card = (id: string, level: number, practiced_at: string | null = null, sort = 0): Card => ({ id, front: id, back: '', level, practiced_at, side: null, sort })
 const ids = (c: { id: string }[]) => c.map((x) => x.id).join('')
 
 describe('practice order', () => {
@@ -22,12 +22,12 @@ describe('search', () => {
   const b: Book = {
     ...EMPTY,
     cards: [{ ...card('c', 0), front: '“It’s too expensive”', back: 'Compared to what?' }],
-    frameworks: [{ id: 'f', name: 'Cold call', description: '', sort: 0 }],
+    frameworks: [{ id: 'f', name: 'Cold call', description: '', sort: 0, example: '', side: 'cold' }],
     framework_parts: [
-      { id: 'p2', framework_id: 'f', level: 1, replies: [{ they: 'We are full', you: 'Nice problem' }], title: 'Price', say: 'Compared to what they pay now', tip: '', sort: 1 },
-      { id: 'p1', framework_id: 'f', level: 1, replies: [], title: 'Open', say: 'Hello', tip: 'Slow down', sort: 0 },
+      { id: 'p2', framework_id: 'f', goal: '', example: '', level: 1, replies: [{ they: 'We are full', you: 'Nice problem' }], title: 'Price', say: 'Compared to what they pay now', tip: '', sort: 1 },
+      { id: 'p1', framework_id: 'f', goal: '', example: '', level: 1, replies: [], title: 'Open', say: 'Hello', tip: 'Slow down', sort: 0 },
     ],
-    notes: [{ id: 'n', area_id: null, title: '', body: 'Compared notes with Sam\nCall back Tuesday', updated_at: '2026-12-01' }],
+    notes: [{ id: 'n', area_id: null, title: '', body: 'Compared notes with Sam\nCall back Tuesday', updated_at: '2026-12-01', side: 'closing' }],
   }
   it('finds cards, frameworks and notes, and ignores quotes and case', () => {
     expect(search(b, 'ITS EXPENSIVE').map((h) => h.id)).toEqual(['c'])
@@ -49,4 +49,12 @@ it('titles notes and numbers new rows', () => {
   expect(noteTitle({ title: '', body: '' })).toBe('Untitled')
   expect(nextSort([])).toBe(0)
   expect(nextSort([{ sort: 4 }, { sort: 1 }])).toBe(5)
+})
+
+describe('two pages', () => {
+  it('shows one side, and what belongs to both', () => {
+    const cards = [{ ...card('a', 0), side: 'cold' as const }, { ...card('b', 0), side: 'closing' as const }, card('c', 0)]
+    expect(onSide({ ...EMPTY, cards }, 'cold').cards.map((c) => c.id)).toEqual(['a', 'c'])
+    expect(onSide({ ...EMPTY, cards }, 'closing').cards.map((c) => c.id)).toEqual(['b', 'c'])
+  })
 })

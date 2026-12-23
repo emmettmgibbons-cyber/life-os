@@ -22,7 +22,7 @@ function Notch({ className }: { className: string }) {
  * turn it over, and mark how it went. The ones you miss come back sooner.
  */
 export function CardStack({ onAdd, className }: { onAdd: () => void; className?: string }) {
-  const { book, patch } = useBook()
+  const { view: book, patch } = useBook()
   const reduce = useReducedMotion()
   const [picked, setPicked] = useState<string | null>(null)
   const [open, setOpen] = useState(false)

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { go, hrefFor, useHashRoute } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
 import { downloadCopy } from './lib/download'
+import { SIDES, type Side } from './lib/book'
+import { cn } from './lib/cn'
 import { BookProvider, useBook } from './lib/store'
 import { Cards } from './pages/Cards'
 import { FrameworkPage } from './pages/FrameworkPage'
@@ -16,7 +18,7 @@ import { Celebration, StreakChip, StreakPage } from './pages/Streak'
 import { Button, Menu, Nav, Quiet, Skeleton } from './ui'
 
 const LINKS = [
-  { id: 'home' as const, label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'home' as const, label: 'Overview', icon: LayoutDashboard },
   { id: 'frameworks' as const, label: 'Frameworks', icon: ListOrdered },
   { id: 'cards' as const, label: 'Cards', icon: WalletCards },
   { id: 'notes' as const, label: 'Notes', icon: NotebookPen },
@@ -27,7 +29,14 @@ const PARENT = { framework: 'frameworks', note: 'notes' } as const
 
 function Page({ add }: { add: (k: Kind) => void }) {
   const route = useHashRoute()
-  const { status, error, reload, book } = useBook()
+  const { status, error, reload, book, side, setSide } = useBook()
+
+  // opening something from the other side turns the switch with it
+  useEffect(() => {
+    const rows = route.page === 'framework' ? book.frameworks : route.page === 'note' ? book.notes : route.page === 'cards' ? book.cards : []
+    const its = (rows as { id: string; side: Side | null }[]).find((r) => r.id === route.id)?.side
+    if (its && its !== side) setSide(its)
+  }, [hrefFor(route), status])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -69,10 +78,32 @@ function Page({ add }: { add: (k: Kind) => void }) {
   }
 }
 
+/** Cold calls or closing meetings: changes everything below it. */
+function SideSwitch() {
+  const route = useHashRoute()
+  const { side, setSide } = useBook()
+  const pick = (s: Side) => {
+    setSide(s)
+    // what was open may not be on that side
+    if (route.page === 'framework') go({ page: 'frameworks' })
+    if (route.page === 'note') go({ page: 'notes' })
+    if (route.page === 'cards' && route.id) go({ page: 'cards' })
+  }
+  return (
+    <div role="group" aria-label="Cold calls or closing meetings" className="grid grid-cols-2 rounded-full bg-white/[0.06] p-1">
+      {SIDES.map((s) => (
+        <button key={s.value} type="button" aria-pressed={side === s.value} onClick={() => side !== s.value && pick(s.value)} className={cn('h-8 whitespace-nowrap rounded-full px-5 text-[14px] font-medium transition-colors', side !== s.value ? 'text-text-2 hover:text-text' : s.value === 'cold' ? 'bg-card-1 text-ink' : 'bg-card-2 text-ink')}>
+          {s.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function Shell() {
   const route = useHashRoute()
   const { email, signOut } = useAuth()
-  const { status, error, saving } = useBook()
+  const { status, error, saving, behind } = useBook()
   const [adding, setAdding] = useState<Kind | null>(null)
   const [copyError, setCopyError] = useState(false)
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -91,6 +122,7 @@ function Shell() {
         links={LINKS}
         active={route.page in PARENT ? PARENT[route.page as keyof typeof PARENT] : route.page}
         onNavigate={(page) => go({ page })}
+        middle={<SideSwitch />}
         menu={
           <div className="flex items-center gap-2">
             <span role="status" className="text-[12px] text-muted">
@@ -110,10 +142,15 @@ function Shell() {
           </div>
         }
       />
-      <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-28 pt-[calc(var(--nav-h)+32px)]">
+      <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-28 pt-6 max-sm:pt-0">
         {((error && status === 'ready') || copyError) && (
           <p role="alert" className="panel mb-6 !rounded-[14px] px-4 py-3 text-[13px] text-text-2">
             {copyError ? 'The download did not work. Check your connection and try again.' : error}
+          </p>
+        )}
+        {behind && status === 'ready' && (
+          <p role="status" className="panel mb-6 !rounded-[14px] px-4 py-3 text-[13px] text-text-2">
+            One step left: in Supabase, open SQL Editor, paste the new setup and press Run. Then reload this page. Until then, goals, examples, the fourth level and the split into two pages cannot be saved.
           </p>
         )}
         <Page add={setAdding} />
