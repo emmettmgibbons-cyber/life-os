@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { assemble, average, carryOver, freeSlug, LIMITS, pathOf, SEED, slugify, stagePath, weakest, type Funnel, type Skill } from './funnel'
+import { assemble, carryOver, freeSlug, homeStages, LIMITS, parseSteps, search, SEED, slugify, type Funnel, type Skill } from './funnel'
 import type { SkillNode } from './types'
 
-const skill = (id: string, stage_id: string, slug: string, level: number, at: string | null = null): Skill => ({ id, stage_id, slug, name: slug, description: '', level, level_updated_at: at, sort: 0, lines: [], notes: [] })
+const skill = (id: string, stage_id: string, slug: string, level: number, at: string | null = null): Skill => ({ id, stage_id, slug, name: slug, description: '', level, level_updated_at: at, sort: 0, framework_id: null, lines: [], notes: [] })
 const f: Funnel = {
+  frameworks: [],
   stages: [
     { id: 'a', slug: 'discovery', name: 'Discovery', purpose: '', position: 3 },
     { id: 'b', slug: 'objections', name: 'Objections', purpose: '', position: 5 },
@@ -28,21 +29,12 @@ describe('seed', () => {
   })
 })
 
-describe('ids and numbers', () => {
-  it('makes slugs and paths', () => {
+describe('ids and rows', () => {
+  it('makes slugs', () => {
     expect(slugify('“Let me think about it”')).toBe('let-me-think-about-it')
     expect(slugify('  ')).toBe('skill')
     expect(freeSlug(f, 'b', 'Price')).toBe('price-2')
     expect(freeSlug(f, 'b', 'Price', '1')).toBe('price')
-    expect(pathOf(f, f.skills[0])).toBe('objections.price')
-    expect(stagePath(f.stages[0])).toBe('funnel/03-discovery')
-  })
-  it('averages levels and picks the weakest started skills', () => {
-    expect(average(f.skills)).toBeCloseTo(9 / 5)
-    expect(average([])).toBe(0)
-    // level 1 is the lowest started; not-started and mastered skills are left out; oldest first
-    expect(weakest(f).map((s) => s.id)).toEqual(['4', '3'])
-    expect(weakest({ ...f, skills: [skill('2', 'b', 'trust', 0)] })).toEqual([])
   })
   it('assembles rows, lines in order and notes newest first', () => {
     const out = assemble(
@@ -54,6 +46,34 @@ describe('ids and numbers', () => {
     expect(out.skills[0]).toMatchObject({ level: 2, description: '' })
     expect(out.skills[0].lines.map((l) => l.text)).toEqual(['one', 'two'])
     expect(out.skills[0].notes.map((n) => n.text)).toEqual(['new', 'old'])
+  })
+})
+
+describe('finding things', () => {
+  const g: Funnel = {
+    stages: f.stages,
+    frameworks: [{ id: 'fw', name: 'LAER', description: '', steps: ['Listen', 'Acknowledge the price worry'] }],
+    skills: [
+      { ...skill('p', 'b', 'price', 0), name: 'Price', framework_id: 'fw', lines: [{ id: 'l', text: 'What were you expecting it to be?', sort: 0 }], notes: [{ id: 'n', text: 'Dana said it’s too expensive', noted_on: '2026-12-01', created_at: '' }] },
+      { ...skill('q', 'a', 'q', 0), name: 'Open questions', description: 'Ask about price early' },
+    ],
+  }
+  it('puts objections first', () => expect(homeStages(g).map((s) => s.slug)).toEqual(['objections', 'discovery']))
+  it('returns nothing for an empty search', () => expect(search(g, '  ')).toEqual([]))
+  it('ranks title matches first and covers frameworks', () => {
+    expect(search(g, 'PRICE').map((h) => h.id)).toEqual(['p', 'q', 'fw'])
+  })
+  it('previews the matching note and ignores apostrophes', () => {
+    expect(search(g, 'its expensive')).toEqual([{ kind: 'topic', id: 'p', title: 'Price', where: 'Note', text: 'Dana said it’s too expensive' }])
+  })
+  it('needs every word, but in any part', () => {
+    expect(search(g, 'expecting dana').map((h) => h.id)).toEqual(['p'])
+    expect(search(g, 'expecting sofa')).toEqual([])
+  })
+  it('finds topics by their framework', () => expect(search(g, 'laer').map((h) => h.id)).toEqual(['fw', 'p']))
+  it('reads steps typed one per line', () => {
+    expect(parseSteps('1. Listen\n\n2) Agree\n- Ask why\n  3 options\n')).toEqual(['Listen', 'Agree', 'Ask why', '3 options'])
+    expect(parseSteps(Array(30).fill('x').join('\n'))).toHaveLength(LIMITS.steps)
   })
 })
 

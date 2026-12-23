@@ -1,43 +1,26 @@
 # Life OS
 
-A calm, private dashboard for one person: what your stocks are worth, what you have earned, and a map of the skills you are building.
+Your private sales notes: what people say, what you say back, and the frameworks you follow.
 
-React + Vite + TypeScript + Tailwind v4 in the browser, Supabase for sign-in and storage, and a few small server routes (Vercel functions in `api/`) for stock prices and the in-app assistant. API keys live only on the server.
+React + Vite + TypeScript + Tailwind v4 in the browser, Supabase for sign-in and storage. There is no server code and no AI.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Notes](docs/screenshots/notes.png)
 
-_Screenshots use example numbers._
+_Screenshots use example notes._
 
 ## Pages
 
-- **Dashboard** shows, and only shows: one hero card with portfolio value, the change over the chosen range (1D, 1W, 1M, 1Y, All), a chart that follows the pointer, and a quiet market-status line; a row of small stats; your holdings with 30-day sparklines (click one to chart just that stock); and money made this month against last month with six months of bars. There is nothing to type into on this page.
-- **Manage data** (the `···` menu in the top corner) is where holdings and income are added, edited and deleted, and where the AI budget, your name and sign-out live. It also shows whether the server keys are set.
-- **Code** has a read-only viewer of this app's real source, a sales funnel of in-person selling skills (seven stages, each skill with lines to say, dated notes and a 0 to 5 level), and a sales coach on the right that knows the funnel and proposes changes you apply or cancel.
+- **Notes** opens on a search box. It looks through every objection, line, note and framework, and every word you type has to match somewhere. Objections come first, then the other stages of a sale. Press `/` to jump to the search box.
+- **One objection or topic** has its framework as numbered steps, lines to say, dated notes, and how well you know it (0 to 5). Click any text to edit it.
+- **Frameworks** are ordered steps you write once and use on any objection. Editing one updates it everywhere.
+- **Add** (top right, on every page) writes down a note, an objection or a framework. If saving fails, what you typed stays in the box.
+- The `···` menu downloads everything in your account as one file, and signs you out.
 
-| Code page | Source viewer |
-| --- | --- |
-| ![Sales funnel and coach](docs/screenshots/code.png) | ![Source viewer](docs/screenshots/source.png) |
-
-## The sales coach
-
-The coach uses Claude Haiku 5.5 (`claude-haiku-5-5`), the lowest-cost current Claude model: $0.10 per million input tokens and $0.50 per million output tokens ([pricing](https://platform.claude.com/docs/en/about-claude/pricing), checked December 2026). The model and prices are in `api/_lib/pricing.ts`.
-
-Every request sends it the whole funnel (stages, skills, levels, lines, the three newest notes per skill) and the recent chat. What it can change is fixed in `api/_lib/skillOps.ts`: add, update, move and delete skills, add, edit and remove lines, add notes, remember or forget facts about you, and rename four display labels. It has no tool for source code, keys, holdings or income, and the server never sends it any of those.
-
-Nothing is saved when the coach answers. `api/ai.ts` only returns a proposal, shown in the chat as a small diff with Apply and Cancel. Apply sends it to `api/ai-apply.ts`, which checks it again and saves it; the last applied change can be undone (`api/ai-undo.ts`). Every request's real token counts are stored and priced, and requests stop once total spend reaches the budget (default $100, set under Manage data).
-
-**Memory.** The coach keeps a short list of facts about you (what you sell, prices, area, goals, how you like to be coached), stored in the `coach_memory` table and sent with every request. It proposes `remember` and `forget` changes like any other change, so nothing is saved without Apply. You can see, add, edit and delete facts yourself under **Memory** in the coach panel. `/clear` wipes the chat but not the memory.
-
-Commands: `/log` a real conversation, `/debrief`, `/roleplay` (say "stop" to end and get a score), `/drill`, `/weakest`, `/clear`. Keys on the Code page: Ctrl or Cmd+K opens the command palette, `/` focuses the coach, arrow keys move between skill cards, Enter opens one, Esc closes, `?` lists these.
-
-## Stock prices
-
-Prices come from [Twelve Data](https://twelvedata.com/pricing)'s free plan (8 lookups a minute, 800 a day), called only from the server and cached in the `price_cache` table. Quotes refresh every few minutes while the market is open, daily history twice a day. History always reaches back at least a year, so even a stock bought yesterday has a line: the days before you bought it are drawn dimmer, with a marker where you bought. If the service is down or out of lookups, the dashboard keeps showing the last known values with a quiet "delayed" note. The math lives in `src/lib/portfolio.ts` and is tested against hand-worked numbers.
+![One objection](docs/screenshots/objection.png)
 
 ## Running it locally
 
-1. Copy `.env.example` to `.env.local` and fill in the values (see below).
-2. Run:
+Copy `.env.example` to `.env.local`, fill in the two Supabase values, then:
 
 ```bash
 npm install
@@ -47,22 +30,21 @@ npm install
 npm run dev
 ```
 
-The dev server serves the `api/` routes too. `npm test` runs the tests; `npm run build` type-checks and builds.
+`npm test` runs the tests; `npm run build` type-checks and builds.
 
-## Settings and keys
+## Settings
 
-| Name | Where it is used | Where to get it |
-| --- | --- | --- |
-| `VITE_SUPABASE_URL` | browser and server | Supabase: Project Settings, Data API, Project URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | browser and server | Supabase: Project Settings, API Keys, publishable key (`sb_publishable_…`) |
-| `TWELVE_DATA_API_KEY` | server only | twelvedata.com: sign up, then Dashboard, API Keys |
-| `ANTHROPIC_API_KEY` | server only | platform.claude.com: Settings, API Keys |
-| `OWNER_EMAIL` | server only | your sign-in email; only that account can use the server routes |
+| Name | Where to get it |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Supabase: Project Settings, Data API, Project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase: Project Settings, API Keys, publishable key (`sb_publishable_…`) |
 
-If you connected Supabase through Vercel, the two Supabase rows are already there under Vercel's names (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`); the app reads those too. The publishable key is safe in the browser because every table is locked by row level security to its owner. Never put the Supabase secret key (`sb_secret_…`) anywhere in this project.
+If you connected Supabase through Vercel, both are already there under Vercel's names; the app reads those too. The publishable key is safe in the browser because row level security locks every table to its owner. Never put the Supabase secret key (`sb_secret_…`) anywhere in this project.
 
 ## Database
 
-`supabase/schema.sql` creates every table, turns on row level security so only the signed-in owner can read or write their own rows, and blocks anonymous access. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again. If you set the app up before the sales funnel existed, run `supabase/migrations/2026-12-06_sales_funnel.sql` the same way to add its four tables. For coach memory, run `supabase/migrations/2026-12-06_coach_memory.sql` the same way. For the Dashboard savings goal, run `supabase/migrations/2026-12-07_savings_goal.sql` the same way.
+`supabase/schema.sql` creates every table and locks each one to its owner. Run it once in Supabase (SQL Editor, New query, paste, Run). It is safe to run again.
 
-On first sign-in the app creates your settings, the starter "In-Person Sales" skill branch, and copies anything the earlier browser-only version left in that browser into your account.
+If you used the app before frameworks existed, run `supabase/migrations/2026-12-23_frameworks.sql` the same way. Until then everything except frameworks works.
+
+The tables of the earlier money dashboard and AI coach (`holdings`, `income`, `price_cache`, `coach_memory`, `ai_usage`, `ai_changes`) are no longer used by the app. They are left in place so nothing is lost, and what you entered yourself is included in the download.

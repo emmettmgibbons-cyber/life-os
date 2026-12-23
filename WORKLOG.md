@@ -1,3 +1,13 @@
+# 2026-12-23: the app becomes sales notes
+
+- The sales funnel is now the whole app: search first, objections first, one page per objection, plus frameworks.
+- Removed: money dashboard, stock prices, source viewer, AI coach, and all server routes. Their database tables are untouched.
+- A failed save now says so and keeps the typed text. Before, the message was cleared by the reload that followed it.
+
+Everything below describes the earlier version.
+
+---
+
 # Worklog: sales funnel and sales coach
 
 ## Phase 1: plan

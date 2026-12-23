@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { ChevronDown } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { cn } from '../lib/cn'
 
@@ -40,9 +41,12 @@ export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputEleme
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...rest} className={cn(FIELD, 'appearance-none pr-8', className)}>
-      {children}
-    </select>
+    <span className="relative block">
+      <select {...rest} className={cn(FIELD, 'appearance-none pr-9', className)}>
+        {children}
+      </select>
+      <ChevronDown aria-hidden size={14} strokeWidth={1.5} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
+    </span>
   )
 }
 

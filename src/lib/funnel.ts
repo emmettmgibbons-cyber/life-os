@@ -1,6 +1,7 @@
 /**
- * The sales funnel: the stages of a face-to-face sales conversation, and the
- * skills practised in each. Shared by the browser and the coach's server code.
+ * Sales notes: the stages of a face-to-face sale, the topics in each (every
+ * objection is a topic, called a "skill" in the database), and the frameworks
+ * that can be attached to any of them.
  */
 import type { SkillNode } from './types'
 
@@ -18,16 +19,16 @@ export type Skill = {
   level: number
   level_updated_at: string | null
   sort: number
+  framework_id: string | null
   lines: Line[]
   notes: Note[]
 }
-export type Funnel = { stages: Stage[]; skills: Skill[] }
+export type Framework = { id: string; name: string; description: string; /** In the order you say or do them. */ steps: string[] }
+export type Funnel = { stages: Stage[]; skills: Skill[]; frameworks: Framework[] }
 
 export const LEVELS = ['Not started', 'Tried it', 'Shaky', 'Decent', 'Strong', 'Natural'] as const
-export const MAX_SKILLS = 120
-export const MAX_LINES = 20
-export const MAX_NOTES = 200
-export const LIMITS = { name: 80, description: 240, line: 240, note: 1000 }
+export const OBJECTIONS = 'objections'
+export const LIMITS = { name: 80, description: 240, line: 240, note: 1000, steps: 20 }
 
 type SeedSkill = { slug: string; name: string; description: string; lines: string[] }
 type SeedStage = { slug: string; name: string; purpose: string; skills: SeedSkill[] }
@@ -132,24 +133,52 @@ export function freeSlug(funnel: Funnel, stageId: string, name: string, ignoreId
 
 export const sortedStages = (f: Funnel) => [...f.stages].sort((a, b) => a.position - b.position)
 export const skillsIn = (f: Funnel, stageId: string) => f.skills.filter((s) => s.stage_id === stageId).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
-export const stageOf = (f: Funnel, skill: Skill) => f.stages.find((s) => s.id === skill.stage_id)
-/** "objections.price" */
-export const pathOf = (f: Funnel, skill: Skill) => `${stageOf(f, skill)?.slug ?? '?'}.${skill.slug}`
-/** "funnel/03-discovery" */
-export const stagePath = (s: Stage) => `funnel/${String(s.position).padStart(2, '0')}-${s.slug}`
-export const findByPath = (f: Funnel, path: string) => f.skills.find((s) => pathOf(f, s) === path)
+/** Objections first, then the other stages in the order of a sale. */
+export const homeStages = (f: Funnel) => [...sortedStages(f).filter((s) => s.slug === OBJECTIONS), ...sortedStages(f).filter((s) => s.slug !== OBJECTIONS)]
+export const frameworkOf = (f: Funnel, s: Skill) => f.frameworks.find((x) => x.id === s.framework_id)
 
-export const average = (skills: Skill[]) => (skills.length ? skills.reduce((n, s) => n + s.level, 0) / skills.length : 0)
+/** One step per line, blank lines and hand-typed "1." or "-" markers dropped. */
+export const parseSteps = (raw: string) =>
+  raw
+    .split('\n')
+    .map((l) => l.replace(/^\s*(?:\d+[.)]\s+|[-*•]\s+)/, '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.line))
+    .filter(Boolean)
+    .slice(0, LIMITS.steps)
 
-/** The skills to drill: lowest level among those started, at most three. */
-export function weakest(f: Funnel): Skill[] {
-  const started = f.skills.filter((s) => s.level > 0 && s.level < 5)
-  if (!started.length) return []
-  const low = Math.min(...started.map((s) => s.level))
-  return started
-    .filter((s) => s.level === low)
-    .sort((a, b) => (a.level_updated_at ?? '').localeCompare(b.level_updated_at ?? ''))
-    .slice(0, 3)
+const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘'“”"]/g, '')
+
+/** `where` says which part matched; `text` is that part, for the preview. */
+export type Hit = { kind: 'topic' | 'framework'; id: string; title: string; where: string; text: string }
+
+/**
+ * Finds topics and frameworks containing every word typed, in any order and
+ * across all their parts. A match in the title comes before one in the body.
+ */
+export function search(f: Funnel, query: string): Hit[] {
+  const words = plain(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  const hits: (Hit & { rank: number })[] = []
+  const test = (kind: Hit['kind'], id: string, title: string, parts: [string, string][]) => {
+    const all = plain([title, ...parts.map((p) => p[1])].join('\n'))
+    if (!words.every((w) => all.includes(w))) return
+    const count = (t: string) => words.filter((w) => plain(t).includes(w)).length
+    // preview the part that matches most; with only a title match, the first part
+    const best = parts.reduce<[string, string] | undefined>((b, p) => (p[1] && (!b || count(p[1]) > count(b[1])) ? p : b), undefined)
+    hits.push({ kind, id, title, where: best?.[0] ?? '', text: best?.[1] ?? '', rank: count(title) })
+  }
+  for (const stage of homeStages(f))
+    for (const s of skillsIn(f, stage.id)) {
+      const fw = frameworkOf(f, s)
+      test('topic', s.id, s.name, [
+        ...s.lines.map((l): [string, string] => ['Say', l.text]),
+        ...s.notes.map((n): [string, string] => ['Note', n.text]),
+        ['About', s.description],
+        ['Framework', fw?.name ?? ''],
+        ['Stage', stage.name],
+      ])
+    }
+  for (const x of f.frameworks) test('framework', x.id, x.name, [...x.steps.map((t): [string, string] => ['Step', t]), ['About', x.description]])
+  return hits.sort((a, b) => b.rank - a.rank).map(({ rank: _, ...h }) => h)
 }
 
 const STAGE_HINTS: [RegExp, string][] = [
@@ -199,7 +228,7 @@ type Row = Record<string, unknown>
 const day = (v: unknown) => String(v ?? '').slice(0, 10)
 
 /** Build the funnel from the four tables' rows. */
-export function assemble(stages: Row[], skills: Row[], lines: Row[], notes: Row[]): Funnel {
+export function assemble(stages: Row[], skills: Row[], lines: Row[], notes: Row[], frameworks: Row[] = []): Funnel {
   const linesBy = new Map<string, Line[]>()
   for (const l of lines) {
     const list = linesBy.get(l.skill_id as string) ?? []
@@ -223,9 +252,11 @@ export function assemble(stages: Row[], skills: Row[], lines: Row[], notes: Row[
       level: Number(k.level),
       level_updated_at: (k.level_updated_at as string) ?? null,
       sort: Number(k.sort),
+      framework_id: (k.framework_id as string) ?? null,
       lines: (linesBy.get(k.id as string) ?? []).sort((a, b) => a.sort - b.sort),
       // newest first
       notes: (notesBy.get(k.id as string) ?? []).sort((a, b) => b.noted_on.localeCompare(a.noted_on) || b.created_at.localeCompare(a.created_at)),
     })),
+    frameworks: frameworks.map((x) => ({ id: x.id as string, name: x.name as string, description: (x.description as string) ?? '', steps: (x.steps as string[]) ?? [] })),
   }
 }
