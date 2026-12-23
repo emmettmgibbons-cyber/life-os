@@ -43,7 +43,7 @@ function Day({ day, s, label }: { day: string; s: Streak; label: string }) {
     <span
       role="img"
       aria-label={`${utc(day, { month: 'long', day: 'numeric' })}: ${done ? 'done' : frozen ? 'saved by a freeze' : now ? 'not done yet' : 'nothing'}`}
-      className={cn('grid aspect-square w-full max-w-9 place-items-center rounded-full text-[12px]', done ? 'bg-card-2 font-medium text-ink' : frozen ? 'bg-card-1/25 text-card-1' : 'bg-white/[0.05] text-muted', now && 'ring-2 ring-white/40 ring-offset-2 ring-offset-bg')}
+      className={cn('grid aspect-square w-full max-w-9 place-items-center rounded-full text-[12px]', done ? 'bg-card-2 font-medium text-ink' : frozen ? 'bg-ice/25 text-ice' : 'bg-white/[0.05] text-muted', now && 'ring-2 ring-white/40 ring-offset-2 ring-offset-bg')}
     >
       {frozen ? <Snowflake size={13} /> : label}
     </span>
@@ -143,7 +143,7 @@ export function StreakPage({ add }: { add: (k: Kind) => void }) {
         <div className="shrink-0 text-center">
           <div role="img" aria-label={`${s.freezes} of ${MAX_FREEZES} freezes saved`} className="flex justify-center gap-2">
             {Array.from({ length: MAX_FREEZES }, (_, i) => (
-              <span key={i} className={cn('grid size-11 place-items-center rounded-full', i < s.freezes ? 'bg-card-1/25 text-card-1' : 'bg-white/[0.05] text-muted')}>
+              <span key={i} className={cn('grid size-11 place-items-center rounded-full', i < s.freezes ? 'bg-ice/25 text-ice' : 'bg-white/[0.05] text-muted')}>
                 <Snowflake size={18} />
               </span>
             ))}

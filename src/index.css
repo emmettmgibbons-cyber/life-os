@@ -27,12 +27,13 @@
   --color-pos: #5ad18f;
   --color-neg: #f2706e;
 
-  /* notecards: three coloured backs and a paper front */
-  --color-card-1: #7f9cf5;
-  --color-card-2: #f59331;
-  --color-card-3: #d58bdc;
-  --color-paper: #f1f1f4;
-  --color-ink: #17171a;
+  /* notecards: mint, coral and butter backs, a cream front */
+  --color-card-1: #5fd0b5;
+  --color-card-2: #ff7f5e;
+  --color-card-3: #f6cf5b;
+  --color-paper: #fbf3e4;
+  --color-ink: #1d1813;
+  --color-ice: #8cc8ff; /* streak freezes */
 
   --font-sans: 'Geist Variable', Geist, ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
