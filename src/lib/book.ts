@@ -20,9 +20,6 @@ export const TABLES = Object.keys(EMPTY) as Table[]
 /** Same limits as the database. */
 export const MAX = { name: 120, description: 500, goal: 300, example: 10000, say: 10000, tip: 2000, front: 300, back: 2000, title: 200, body: 50000 }
 export const MAX_REPLIES = 12
-/** Right answers in a row before a card counts as known. */
-export const KNOWN = 2
-export const TOP_LEVEL = 3
 
 export const bySort = <T extends { sort: number }>(rows: T[]) => [...rows].sort((a, b) => a.sort - b.sort)
 export const nextSort = (rows: { sort: number }[]) => rows.reduce((m, r) => Math.max(m, r.sort + 1), 0)
@@ -30,7 +27,7 @@ export const LEVELS: { value: Level; label: string }[] = [
   { value: 1, label: 'Simple' },
   { value: 2, label: 'Medium' },
   { value: 3, label: 'Advanced' },
-  { value: 4, label: 'Insanely advanced' },
+  { value: 4, label: 'Super advanced' },
 ]
 export const SIDES: { value: Side; label: string }[] = [
   { value: 'cold', label: 'Cold calls' },
@@ -47,17 +44,6 @@ export const partsOf = (b: Book, frameworkId: string, level?: Level) => bySort(b
 export const levelsOf = (b: Book, frameworkId: string) => LEVELS.filter((l) => b.framework_parts.some((p) => p.framework_id === frameworkId && p.level === l.value))
 export const newestFirst = (notes: Note[]) => [...notes].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
 export const noteTitle = (n: Pick<Note, 'title' | 'body'>) => n.title.trim() || n.body.trim().split('\n')[0].slice(0, 80) || 'Untitled'
-
-/**
- * The order to practice in: the cards you know least, then the ones you have
- * not seen for longest. The card you just did never comes straight back.
- */
-export function drawOrder(cards: Card[]): Card[] {
-  const order = [...cards].sort((a, b) => a.level - b.level || (a.practiced_at ?? '').localeCompare(b.practiced_at ?? '') || a.sort - b.sort)
-  const last = cards.reduce<Card | null>((m, c) => (c.practiced_at && (!m || c.practiced_at > m.practiced_at!) ? c : m), null)
-  if (last && order.length > 1 && order[0].id === last.id) order.push(order.shift()!)
-  return order
-}
 
 /** One per line; blank lines and hand-typed "1." or "-" markers dropped. */
 export const parseList = (raw: string) =>

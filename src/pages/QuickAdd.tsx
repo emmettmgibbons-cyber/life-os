@@ -1,26 +1,32 @@
-import { CornerDownRight, ListOrdered, NotebookPen, WalletCards, X } from 'lucide-react'
+import { CornerDownRight, ListOrdered, NotebookPen, Phone, WalletCards, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { levelFor, rememberLevel } from '../hooks/useLevel'
 import { go, type Route } from '../hooks/useHashRoute'
 import { bySort, LEVELS, MAX, MAX_REPLIES, nextSort, parseList, newPart, partsOf, SIDES, STARTER, type Level, type Part, type Side } from '../lib/book'
 import { cn } from '../lib/cn'
+import { useLog } from '../lib/log'
+import { kindOf, type KindKey } from '../lib/pushback'
+import type { Studio } from '../lib/sales'
 import { useBook } from '../lib/store'
 import { sendAfterVoice } from '../lib/voice'
 import { Button, Field, Input, Segmented, Select, Voice } from '../ui'
+import { KindPick } from './kinds'
+import { LogCall } from './LogCall'
 import { AREA, GROW, ICON } from './parts'
 
-export type Kind = 'note' | 'card' | 'framework'
+export type Kind = 'call' | 'note' | 'card' | 'framework'
 /** Said after saving: what happened, and where to find it. */
-export type Saved = { text: string; to: Route }
+export type Saved = { text: string; to?: Route; undo?: () => void }
 
 const NEW = 'new'
-const BLANK = { text: '', area: '', front: '', back: '', into: '', level: 0, what: 'part' as 'part' | 'reply', title: '', say: '', after: '', part: '', they: '', you: '', name: '', parts: '', side: 'cold' as Side | '' }
+const BLANK = { text: '', area: '', front: '', back: '', kind: undefined as KindKey | null | undefined, into: '', level: 0, what: 'part' as 'part' | 'reply', title: '', say: '', after: '', part: '', they: '', you: '', name: '', parts: '', side: 'cold' as Side | '' }
 export type Draft = typeof BLANK
 
 const KINDS = [
-  { value: 'note' as const, label: 'Note', hint: 'Something you learned', icon: NotebookPen, on: 'border-card-1 bg-card-1/12', ink: 'text-card-1' },
-  { value: 'card' as const, label: 'Card', hint: 'They say, you say', icon: WalletCards, on: 'border-card-2 bg-card-2/12', ink: 'text-card-2' },
-  { value: 'framework' as const, label: 'Framework', hint: 'What to say, in order', icon: ListOrdered, on: 'border-card-3 bg-card-3/12', ink: 'text-card-3' },
+  { value: 'call' as const, label: 'Call', hint: 'How it went', icon: Phone },
+  { value: 'note' as const, label: 'Note', hint: 'Something you learned', icon: NotebookPen },
+  { value: 'card' as const, label: 'Card', hint: 'Something they say', icon: WalletCards },
+  { value: 'framework' as const, label: 'Framework', hint: 'What to say, in order', icon: ListOrdered },
 ]
 
 /** One of a few, all of them in view. */
@@ -58,8 +64,8 @@ function Preview({ parts, children, at }: { parts: Part[]; at: number; children:
   rows.splice(
     at,
     0,
-    <li key="new" ref={here} className="flex gap-2.5 bg-card-3/12 px-3 py-2 text-[13px] text-text">
-      <span className="num w-4 shrink-0 text-right text-card-3">{at + 1}</span>
+    <li key="new" ref={here} className="flex gap-2.5 bg-paper/10 px-3 py-2 text-[13px] text-text">
+      <span className="num w-4 shrink-0 text-right text-paper">{at + 1}</span>
       {children}
     </li>,
   )
@@ -71,8 +77,9 @@ function Preview({ parts, children, at }: { parts: Part[]; at: number; children:
 }
 
 /** One place to write anything down, from any page. */
-export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind; page: Route; kept: RefObject<Draft | null>; onClose: () => void; onSaved: (s: Saved) => void }) {
+export function QuickAdd({ start, about, page, kept, onClose, onSaved }: { start: Kind; about?: Studio; page: Route; kept: RefObject<Draft | null>; onClose: () => void; onSaved: (s: Saved) => void }) {
   const { book, view, side, add, addFramework, patch, reorder } = useBook()
+  const { saveLine } = useLog()
   const frameworks = bySort(view.frameworks)
   const areas = bySort(book.note_areas)
   const [kind, setKind] = useState<Kind>(start)
@@ -132,7 +139,7 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
     const ok = await work()
     setBusy(false)
     if (!ok) return setFailed(true)
-    finish(kind === 'note' ? { text: '' } : kind === 'card' ? { front: '', back: '' } : !framework ? { name: '', parts: '' } : what === 'part' ? { title: '', say: '' } : { they: '', you: '' })
+    finish(kind === 'note' ? { text: '' } : kind === 'card' ? { front: '', back: '', kind: undefined } : !framework ? { name: '', parts: '' } : what === 'part' ? { title: '', say: '' } : { they: '', you: '' })
     if (said) onSaved(said)
   }
 
@@ -163,18 +170,23 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
     return true
   }
 
-  const ready = (kind === 'note' ? d.text : kind === 'card' ? d.front : !framework ? d.name : what === 'part' ? d.title : full ? '' : d.they).trim()
+  const ready = (kind === 'call' ? '' : kind === 'note' ? d.text : kind === 'card' ? d.front : !framework ? d.name : what === 'part' ? d.title : full ? '' : d.they).trim()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (busy || sendAfterVoice(form.current!)) return
-    if (!ready) return
+    if (!ready || kind === 'call') return
     if (kind === 'note') {
       const id = crypto.randomUUID()
       const area = areas.find((a) => a.id === d.area)
       save(() => add('notes', [{ id, area_id: area?.id ?? null, title: '', body: d.text.trim(), side: d.side || null, updated_at: new Date().toISOString() }]), { text: `Saved to ${area ? `Notes, ${area.name}` : 'Notes'}`, to: { page: 'note', id } })
     } else if (kind === 'card') {
       const id = crypto.randomUUID()
-      save(() => add('cards', [{ id, front: d.front.trim(), back: d.back.trim(), level: 0, practiced_at: null, side: d.side || null, sort: nextSort(book.cards) }]), { text: 'Saved to your cards', to: { page: 'cards', id } })
+      save(async () => {
+        const ok = await add('cards', [{ id, front: d.front.trim(), back: d.back.trim(), level: 0, practiced_at: null, side: d.side || null, sort: nextSort(book.cards) }])
+        const k = d.kind === undefined ? (kindOf(d.front) ?? undefined) : d.kind
+        if (ok && k !== undefined) saveLine(d.front, { kind: k, plain: false }, d.side || null)
+        return ok
+      }, { text: 'Saved to your cards', to: { page: 'cards', id } })
     } else if (!framework) saveFramework({ name: d.name.trim(), description: '', parts: parseList(d.parts).map((title) => ({ title, say: '', tip: '' })) })
     else if (what === 'part') save(() => savePart(framework.id), { text: `Added to ${framework.name}, ${levelName}`, to: { page: 'framework', id: framework.id } })
     else
@@ -207,17 +219,27 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
           </button>
         </div>
         <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
-          <fieldset className="grid grid-cols-3 gap-2">
+          <fieldset className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">
             <legend className="sr-only">What are you adding?</legend>
-            {KINDS.map(({ value, label, hint, icon: Icon, on, ink }) => (
-              <label key={value} onClick={(e) => e.detail > 0 && window.setTimeout(first)} className={cn('flex cursor-pointer flex-col gap-1 rounded-[14px] border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-text', kind === value ? on : 'border-line hover:border-line-2')}>
+            {KINDS.map(({ value, label, hint, icon: Icon }) => (
+              <label key={value} onClick={(e) => e.detail > 0 && window.setTimeout(first)} className={cn('flex cursor-pointer flex-col gap-1 rounded-[14px] border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-text', kind === value ? 'border-paper/70 bg-paper/10' : 'border-line hover:border-line-2')}>
                 <input type="radio" className="sr-only" name="kind" checked={kind === value} onChange={() => setKind(value)} aria-label={label} />
-                <Icon aria-hidden size={18} strokeWidth={1.6} className={kind === value ? ink : 'text-muted'} />
+                <Icon aria-hidden size={18} strokeWidth={1.6} className={kind === value ? 'text-paper' : 'text-muted'} />
                 <span className="mt-1 text-[14px] text-text">{label}</span>
                 <span className="text-[12px] leading-snug text-text-2">{hint}</span>
               </label>
             ))}
           </fieldset>
+
+          {kind === 'call' && (
+            <LogCall
+              about={about}
+              onSaved={(text, undo) => {
+                box.current?.close()
+                onSaved({ text, undo })
+              }}
+            />
+          )}
 
           {kind === 'note' && (
             <>
@@ -231,10 +253,14 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
           {kind === 'card' && (
             <>
               <Voice label="they say" kind="line" small><Field label="They say">
-                <textarea data-first rows={2} value={d.front} maxLength={MAX.front} onChange={(e) => set({ front: e.target.value.replace(/\n/g, ' ') })} placeholder="Not interested" className="w-full resize-none rounded-[14px] bg-card-2 px-4 py-3 text-[17px] leading-snug text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
+                <textarea data-first rows={2} value={d.front} maxLength={MAX.front} onChange={(e) => set({ front: e.target.value.replace(/\n/g, ' ') })} placeholder="Not interested" className="w-full resize-none rounded-[14px] bg-paper px-4 py-3 text-[17px] leading-snug text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
               </Field></Voice>
-              <Voice label="you say" small><Field label="You say">
-                <textarea rows={3} value={d.back} maxLength={MAX.back} onChange={(e) => set({ back: e.target.value })} placeholder="What you say back" className="w-full resize-none rounded-[14px] bg-paper px-4 py-3 text-[16px] leading-relaxed text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
+              <div>
+                <p className="label mb-1.5">What’s really going on?</p>
+                <KindPick label="Kind" value={d.kind === undefined ? (kindOf(d.front) ?? undefined) : d.kind} onPick={(k) => set({ kind: k })} />
+              </div>
+              <Voice label="you say" small><Field label="What you’d say (leave it empty and find out on the card)">
+                <textarea rows={3} value={d.back} maxLength={MAX.back} onChange={(e) => set({ back: e.target.value })} className="w-full resize-none rounded-[14px] bg-paper px-4 py-3 text-[16px] leading-relaxed text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-text placeholder:text-ink/70" style={GROW} />
               </Field></Voice>
             </>
           )}
@@ -331,7 +357,7 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
                         <span className="min-w-0">
                           <span className="block break-words text-text-2">{target.title}</span>
                           <span className="mt-1 flex gap-1.5 break-words">
-                            <CornerDownRight aria-hidden size={14} className="mt-0.5 shrink-0 text-card-3" />
+                            <CornerDownRight aria-hidden size={14} className="mt-0.5 shrink-0 text-paper" />
                             <span className="min-w-0 break-words">{d.they.trim() || 'Your new reply'}</span>
                           </span>
                         </span>
@@ -342,9 +368,9 @@ export function QuickAdd({ start, page, kept, onClose, onSaved }: { start: Kind;
               )}
             </>
           )}
-          {(kind !== 'framework' || !framework) && <Choices legend="For" name="side" value={d.side} onChange={(v) => set({ side: v as Side | '' })} options={[...SIDES, { value: '', label: 'Both' }]} />}
+          {kind !== 'call' && (kind !== 'framework' || !framework) && <Choices legend="For" name="side" value={d.side} onChange={(v) => set({ side: v as Side | '' })} options={[...SIDES, { value: '', label: 'Both' }]} />}
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+        <div hidden={kind === 'call'} className="flex items-center justify-end gap-2 border-t border-line px-5 py-3 [&[hidden]]:hidden">
           {failed && (
             <p role="alert" className="mr-auto text-[13px] text-neg">
               Not saved. Check your connection and try again.

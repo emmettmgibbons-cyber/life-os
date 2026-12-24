@@ -1,11 +1,14 @@
-import { Check, LayoutDashboard, ListOrdered, NotebookPen, Plus, WalletCards } from 'lucide-react'
+import { Check, LayoutDashboard, ListOrdered, NotebookPen, Phone, Plus, WalletCards } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { go, hrefFor, useHashRoute } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
 import { downloadCopy } from './lib/download'
 import { SIDES, type Side } from './lib/book'
 import { cn } from './lib/cn'
+import { LogProvider, useLog } from './lib/log'
+import type { Studio } from './lib/sales'
 import { BookProvider, useBook } from './lib/store'
+import { Calls } from './pages/Calls'
 import { Cards } from './pages/Cards'
 import { FrameworkPage } from './pages/FrameworkPage'
 import { Frameworks } from './pages/Frameworks'
@@ -13,6 +16,7 @@ import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { NotePage } from './pages/NotePage'
 import { NotesPage } from './pages/NotesPage'
+import { PushbackPage } from './pages/Pushback'
 import { QuickAdd, type Draft, type Kind, type Saved } from './pages/QuickAdd'
 import { Celebration, StreakChip, StreakPage } from './pages/Streak'
 import { Button, Menu, Nav, Quiet, Skeleton } from './ui'
@@ -21,13 +25,14 @@ const LINKS = [
   { id: 'home' as const, label: 'Overview', icon: LayoutDashboard },
   { id: 'frameworks' as const, label: 'Frameworks', icon: ListOrdered },
   { id: 'cards' as const, label: 'Cards', icon: WalletCards },
+  { id: 'calls' as const, label: 'Calls', icon: Phone },
   { id: 'notes' as const, label: 'Notes', icon: NotebookPen },
 ]
 /** Add opens on the thing the page is about. */
-const KIND_FOR: Partial<Record<string, Kind>> = { cards: 'card', framework: 'framework', frameworks: 'framework' }
+const KIND_FOR: Partial<Record<string, Kind>> = { calls: 'call', cards: 'card', framework: 'framework', frameworks: 'framework' }
 const PARENT = { framework: 'frameworks', note: 'notes' } as const
 
-function Page({ add }: { add: (k: Kind) => void }) {
+function Page({ add, log, onSaved }: { add: (k: Kind) => void; log: (s?: Studio) => void; onSaved: (s: Saved) => void }) {
   const route = useHashRoute()
   const { status, error, reload, book, side, setSide } = useBook()
 
@@ -62,11 +67,14 @@ function Page({ add }: { add: (k: Kind) => void }) {
     case 'frameworks':
       return <Frameworks add={add} />
     case 'framework': {
+      if (route.id === 'pushback') return <PushbackPage />
       const f = book.frameworks.find((x) => x.id === route.id)
       return f ? <FrameworkPage key={f.id} framework={f} /> : <Quiet title="That framework is not here">It may have been deleted.</Quiet>
     }
     case 'cards':
       return <Cards add={add} />
+    case 'calls':
+      return <Calls key={side} onSaved={onSaved} />
     case 'notes':
       return <NotesPage areaId={route.id} />
     case 'note':
@@ -74,7 +82,7 @@ function Page({ add }: { add: (k: Kind) => void }) {
     case 'streak':
       return <StreakPage add={add} />
     default:
-      return <Home add={add} />
+      return <Home add={add} log={log} />
   }
 }
 
@@ -85,7 +93,7 @@ function SideSwitch() {
   const pick = (s: Side) => {
     setSide(s)
     // what was open may not be on that side
-    if (route.page === 'framework') go({ page: 'frameworks' })
+    if (route.page === 'framework' && route.id !== 'pushback') go({ page: 'frameworks' })
     if (route.page === 'note') go({ page: 'notes' })
     if (route.page === 'cards' && route.id) go({ page: 'cards' })
   }
@@ -104,11 +112,13 @@ function Shell() {
   const route = useHashRoute()
   const { email, signOut } = useAuth()
   const { status, error, saving, behind } = useBook()
+  const { home, everything } = useLog()
   const [adding, setAdding] = useState<Kind | null>(null)
+  const [about, setAbout] = useState<Studio>()
   const [copyError, setCopyError] = useState(false)
   const [saved, setSaved] = useState<Saved | null>(null)
   const kept = useRef<Draft | null>(null)
-  const close = useCallback(() => setAdding(null), [])
+  const close = useCallback(() => (setAdding(null), setAbout(undefined)), [])
   useEffect(() => {
     if (!saved) return
     const t = window.setTimeout(() => setSaved(null), 7000)
@@ -135,7 +145,7 @@ function Shell() {
             <Menu
               header={email}
               items={[
-                { label: 'Download my data', onSelect: () => downloadCopy().then(() => setCopyError(false), () => setCopyError(true)) },
+                { label: 'Download my data', onSelect: () => downloadCopy(everything()).then(() => setCopyError(false), () => setCopyError(true)) },
                 { label: 'Sign out', onSelect: signOut },
               ]}
             />
@@ -153,21 +163,33 @@ function Shell() {
             One step left: in Supabase, open SQL Editor, paste the new setup and press Run. Then reload this page. Until then, goals, examples, the fourth level and the split into two pages cannot be saved.
           </p>
         )}
-        <Page add={setAdding} />
+        {!behind && home === 'device' && status === 'ready' && (
+          <p role="status" className="panel mb-6 !rounded-[14px] px-4 py-3 text-[13px] text-text-2">
+            Your practice and calls are saved on this device only. To keep them in your account, open SQL Editor in Supabase, paste the new setup and press Run.
+          </p>
+        )}
+        <Page add={setAdding} log={(s) => (setAbout(s), setAdding('call'))} onSaved={setSaved} />
       </main>
       {status === 'ready' && <Celebration />}
       <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--nav-h)+12px)] z-40 flex justify-center px-4">
         {saved && (
           <p className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-full border border-line-2 bg-surface-3 py-2.5 pl-4 pr-5 text-[13px] text-text shadow-2xl">
             <Check aria-hidden size={15} className="shrink-0 text-pos" />
-            <span className="min-w-0 truncate">{saved.text}</span>
-            <a href={hrefFor(saved.to)} onClick={() => setSaved(null)} className="shrink-0 underline underline-offset-4">
-              Open
-            </a>
+            <span className="line-clamp-2 min-w-0">{saved.text}</span>
+            {saved.to && (
+              <a href={hrefFor(saved.to)} onClick={() => setSaved(null)} className="shrink-0 underline underline-offset-4">
+                Open
+              </a>
+            )}
+            {saved.undo && (
+              <button type="button" onClick={() => (saved.undo!(), setSaved(null))} className="-my-2 min-h-11 shrink-0 underline underline-offset-4">
+                Undo
+              </button>
+            )}
           </p>
         )}
       </div>
-      {adding && <QuickAdd start={adding} page={route} kept={kept} onClose={close} onSaved={setSaved} />}
+      {adding && <QuickAdd start={adding} about={about} page={route} kept={kept} onClose={close} onSaved={setSaved} />}
     </>
   )
 }
@@ -179,7 +201,9 @@ function Gate() {
   if (!session) return <Login />
   return (
     <BookProvider key={session.user.id}>
-      <Shell />
+      <LogProvider>
+        <Shell />
+      </LogProvider>
     </BookProvider>
   )
 }
