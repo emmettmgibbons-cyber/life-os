@@ -1,8 +1,10 @@
 /**
- * Practice, calls and studios. Kept on this device first and sent to the account
+ * Practice, calls, studios and the road. Kept on this device first and sent to the account
  * after, so nothing is lost to a bad connection, and nothing waits for one.
  */
-export type Entry = { id: string; type: 'try' | 'line' | 'call' | 'studio' | 'sales' | 'coach'; at: string; data: Record<string, unknown> }
+export type LogType = 'try' | 'line' | 'call' | 'studio' | 'sales' | 'coach'
+export type RoadType = 'info' | 'mode' | 'backup' | 'skill' | 'part' | 'month' | 'week' | 'score' | 'find' | 'tape'
+export type Entry = { id: string; type: LogType | RoadType; at: string; data: Record<string, unknown> }
 /** Says 'missing' when the account has no table for this yet. */
 export type Remote = {
   read: () => Promise<Entry[]>
@@ -15,6 +17,13 @@ export class Refused extends Error {}
 type Saved = { rows: Entry[]; queue: [string, 'put' | 'del'][] }
 type Shelf = Pick<Storage, 'getItem' | 'setItem'>
 
+/** `undid` tells the account which finished line to let go of. Once it has been told, that note goes. */
+export const calm = (r: Entry): Entry => {
+  if (r.type !== 'week' || !('undid' in r.data)) return r
+  const { undid: _, ...data } = r.data
+  return { ...r, data }
+}
+
 const BATCH = 200
 const KEEP = 1500
 
@@ -26,6 +35,10 @@ export class Outbox {
   /** null until the account has answered once. */
   home: 'account' | 'device' | null = null
   version = 0
+  /** This browser has no room left, so its own copy is out of date. */
+  full = false
+  /** The last try to read the account didn't get through. */
+  failed = false
 
   constructor(
     readonly key: string,
@@ -63,6 +76,7 @@ export class Outbox {
   private keep() {
     const write = (rows: Entry[]) => this.shelf.setItem(this.key, JSON.stringify({ rows, queue: [...this.queue] } satisfies Saved))
     const all = [...this.rows.values()]
+    this.full = false
     try {
       write(all)
     } catch {
@@ -71,7 +85,8 @@ export class Outbox {
       try {
         write(all.filter((r) => !old.has(r.id)))
       } catch {
-        /* blocked: it is still on screen, and still on its way to the account */
+        // blocked: it is still on screen, and still on its way to the account
+        this.full = true
       }
     }
     this.tell()
@@ -133,7 +148,11 @@ export class Outbox {
       return
     }
     // changed again while it was on its way: keep that one waiting
-    ids.forEach((id, i) => this.queue.get(id) === kind && this.rows.get(id) === sent[i] && this.queue.delete(id))
+    ids.forEach((id, i) => {
+      if (this.queue.get(id) !== kind || this.rows.get(id) !== sent[i]) return
+      this.queue.delete(id)
+      if (sent[i]) this.rows.set(id, calm(sent[i]))
+    })
     this.keep()
   }
 
@@ -145,15 +164,17 @@ export class Outbox {
     try {
       const rows = await this.remote.read()
       for (const id of this.queue.keys()) touched.add(id)
-      const next = new Map(rows.filter((r) => !touched.has(r.id)).map((r) => [r.id, r]))
+      const next = new Map(rows.filter((r) => !touched.has(r.id)).map((r) => [r.id, calm(r)]))
       for (const id of touched) {
         const mine = this.rows.get(id)
         if (mine) next.set(id, mine)
       }
       this.rows = next
       this.home = 'account'
+      this.failed = false
       this.keep()
     } catch (e) {
+      this.failed = !(e instanceof Missing)
       if (e instanceof Missing) this.home = 'device'
       this.tell()
     } finally {

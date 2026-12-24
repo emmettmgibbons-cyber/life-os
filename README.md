@@ -16,6 +16,7 @@ _Screenshots use example content._
 - **Levels**: a framework can have a simple, medium, advanced and super advanced version. The top two add ways they might answer, and hide the words until you ask.
 - **Streak**: a card, a call or a note counts as a day.
 - **Cards** show what an owner says. Pick what kind of pushback it is, answer out loud in your own words, then say what you really did. How it could sound stays hidden until you have tried. A kind counts as handled only on lines you had never heard.
+- **My Road** is what to learn this week, this month and until graduation. Write one line on Sunday, keep a week, swap one, score six skills, save tapes of yourself, and hand Claude one block of text to plan the next month. One button backs it all up to a file.
 - **Calls** logs a call in a tap or two. What the owner said becomes a card. It keeps track of who to call back and where calls stop.
 - **Notes** are full pages that save as you type, sorted into areas you name.
 - **Add** (top right, on every page) logs a call, or writes down a note, a card or a framework. If saving fails, what you typed stays in the box.
@@ -55,6 +56,8 @@ Never put the Supabase secret key (`sb_secret_…`) anywhere in this project.
 If you used an earlier version, run `supabase/migrations/2026-12-23_playbook.sql` the same way. It copies your old sales funnel and its notes into the new pages. Then run `supabase/migrations/2026-12-23_two_pages.sql`, which adds the two pages, the fourth level, goals and examples. The app shows a "One step left" message until this is done.
 
 `supabase/migrations/20261224_sales_log.sql` adds one table for practice and calls. Without it everything still works, saved on that device only. The practice lines that came with the kit are private, so they are loaded into that table and are not in this repository.
+
+`supabase/migrations/20261225_road.sql` adds two tables for My Road: one for the plan, lines, scores and finds, one for voice tapes. Without it My Road works in that browser only, and says so. The plan itself is private. It is loaded into the account, or picked as a file on the My Road page, and is never in this repository.
 
 Tables from earlier versions (`funnel_*`, `holdings`, `income`, `price_cache`, `coach_memory`, `ai_usage`, `ai_changes`) are no longer used by the app. They are left in place so nothing is lost, and what you entered yourself is included in the download.
 

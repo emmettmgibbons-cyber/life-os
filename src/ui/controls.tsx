@@ -51,12 +51,12 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
 }
 
 /** Pill switch for a small set of options (chart ranges, tabs). */
-export function Segmented<T extends string>({ id, options, value, onChange, label }: { id: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+export function Segmented<T extends string>({ id, options, value, onChange, label, big }: { big?: boolean; id: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
     <div
       role="tablist"
       aria-label={label}
-      className="inline-flex max-w-full rounded-full border border-line bg-white/[0.02] p-0.5"
+      className={cn('inline-flex max-w-full rounded-full border border-line bg-white/[0.02] p-0.5', big && 'justify-self-start max-sm:flex max-sm:w-full')}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
         e.preventDefault()
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({ id, options, value, onChange, labe
       {options.map((o) => {
         const active = o.value === value
         return (
-          <button key={o.value} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} onClick={() => onChange(o.value)} className="relative whitespace-nowrap rounded-full px-3 py-1 text-[12px] max-sm:px-2">
+          <button key={o.value} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} onClick={() => onChange(o.value)} className={cn('relative whitespace-nowrap rounded-full', big ? 'h-11 px-5 text-[14px] max-sm:flex-1 max-sm:px-3' : 'px-3 py-1 text-[12px] max-sm:px-2')}>
             {active && <motion.span layoutId={`seg-${id}`} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 rounded-full bg-white/[0.09]" />}
             <span className={cn('relative transition-colors', active ? 'text-text' : 'text-muted hover:text-text-2')}>{o.label}</span>
           </button>
