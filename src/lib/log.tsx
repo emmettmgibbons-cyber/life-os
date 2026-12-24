@@ -1,66 +1,20 @@
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { useOutbox } from './account'
 import { useAuth } from './auth'
 import type { Side } from './book'
 import { linesBy, type Attempt, type Line, type Sales } from './deck'
-import { Missing, Outbox, Refused, type Entry, type Remote } from './outbox'
+import type { Entry } from './outbox'
 import { same, type KindKey } from './pushback'
 import { withoutCall } from './takeBack'
 import { applyCall, count, type Logged, type Studio } from './sales'
-import { supabase } from './supabase'
 
 const TABLE = 'sales_log'
 export const logKey = (uid: string) => `life-os:log:v1:${uid}`
-const PAGE = 1000
-
-const check = (error: { code?: string; message: string } | null, status: number) => {
-  if (!error) return
-  if (error.code === 'PGRST205' || error.code === '42P01') throw new Missing()
-  // a signed-out or overloaded moment passes; a row that breaks a rule does not
-  if ([400, 409, 413, 422].includes(status)) throw new Refused(error.message)
-  throw new Error(error.message)
-}
-const remote: Remote = {
-  async read() {
-    const rows: Entry[] = []
-    for (;;) {
-      const { data, error, status } = await supabase.from(TABLE).select('id,type,at,data').order('id').range(rows.length, rows.length + PAGE - 1)
-      check(error, status)
-      rows.push(...(data as Entry[]))
-      if (data!.length < PAGE) return rows
-    }
-  },
-  async put(rows) {
-    const { error, status } = await supabase.from(TABLE).upsert(rows as never)
-    check(error, status)
-  },
-  async del(ids) {
-    const { error, status } = await supabase.from(TABLE).delete().in('id', ids)
-    check(error, status)
-  },
-}
 
 const NO_SALES: Sales = { price: '', ready: false, clients: 0, teamTouches: null, fix: null, pastFixes: [] }
 
 function useStore(uid: string) {
-  const box = useMemo(() => new Outbox(logKey(uid), remote, localStorage), [uid])
-  const version = useSyncExternalStore(box.subscribe, () => box.version)
-
-  useEffect(() => {
-    box.pull()
-    const send = () => void (box.waiting && box.flush())
-    const seen = () => document.visibilityState === 'visible' && box.pull()
-    const other = (e: StorageEvent) => e.key === box.key && box.adopt()
-    const t = window.setInterval(send, 30_000)
-    window.addEventListener('online', send)
-    window.addEventListener('storage', other)
-    document.addEventListener('visibilitychange', seen)
-    return () => {
-      window.clearInterval(t)
-      window.removeEventListener('online', send)
-      window.removeEventListener('storage', other)
-      document.removeEventListener('visibilitychange', seen)
-    }
-  }, [box])
+  const { box, version } = useOutbox(logKey(uid), TABLE)
 
   const data = useMemo(() => {
     const of = <T,>(type: Entry['type']) => [...box.rows.values()].filter((r) => r.type === type).sort((a, b) => a.at.localeCompare(b.at)).map((r) => ({ ...r.data, id: r.id, at: r.at }) as T)

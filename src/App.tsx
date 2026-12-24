@@ -1,4 +1,4 @@
-import { Check, LayoutDashboard, ListOrdered, NotebookPen, Phone, Plus, WalletCards } from 'lucide-react'
+import { Check, LayoutDashboard, ListOrdered, NotebookPen, Phone, Plus, Signpost, WalletCards } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { go, hrefFor, useHashRoute } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
@@ -7,12 +7,14 @@ import { SIDES, type Side } from './lib/book'
 import { cn } from './lib/cn'
 import { LogProvider, useLog } from './lib/log'
 import type { Studio } from './lib/sales'
+import { RoadProvider, useRoad } from './lib/roadStore'
 import { BookProvider, useBook } from './lib/store'
 import { Calls } from './pages/Calls'
 import { Cards } from './pages/Cards'
 import { FrameworkPage } from './pages/FrameworkPage'
 import { Frameworks } from './pages/Frameworks'
 import { Home } from './pages/Home'
+import { MyRoad } from './pages/MyRoad'
 import { Login } from './pages/Login'
 import { NotePage } from './pages/NotePage'
 import { NotesPage } from './pages/NotesPage'
@@ -23,6 +25,7 @@ import { Button, Menu, Nav, Quiet, Skeleton } from './ui'
 
 const LINKS = [
   { id: 'home' as const, label: 'Overview', icon: LayoutDashboard },
+  { id: 'road' as const, label: 'My Road', icon: Signpost },
   { id: 'frameworks' as const, label: 'Frameworks', icon: ListOrdered },
   { id: 'cards' as const, label: 'Cards', icon: WalletCards },
   { id: 'calls' as const, label: 'Calls', icon: Phone },
@@ -75,6 +78,8 @@ function Page({ add, log, onSaved }: { add: (k: Kind) => void; log: (s?: Studio)
       return <Cards add={add} />
     case 'calls':
       return <Calls key={side} onSaved={onSaved} />
+    case 'road':
+      return <MyRoad onSaved={onSaved} />
     case 'notes':
       return <NotesPage areaId={route.id} />
     case 'note':
@@ -113,6 +118,7 @@ function Shell() {
   const { email, signOut } = useAuth()
   const { status, error, saving, behind } = useBook()
   const { home, everything } = useLog()
+  const road = useRoad()
   const [adding, setAdding] = useState<Kind | null>(null)
   const [about, setAbout] = useState<Studio>()
   const [copyError, setCopyError] = useState(false)
@@ -145,7 +151,7 @@ function Shell() {
             <Menu
               header={email}
               items={[
-                { label: 'Download my data', onSelect: () => downloadCopy(everything()).then(() => setCopyError(false), () => setCopyError(true)) },
+                { label: 'Download my data', onSelect: () => downloadCopy(everything(), road.everything()).then(() => setCopyError(false), () => setCopyError(true)) },
                 { label: 'Sign out', onSelect: signOut },
               ]}
             />
@@ -171,7 +177,7 @@ function Shell() {
         <Page add={setAdding} log={(s) => (setAbout(s), setAdding('call'))} onSaved={setSaved} />
       </main>
       {status === 'ready' && <Celebration />}
-      <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--nav-h)+12px)] z-40 flex justify-center px-4">
+      <div role="status" className={cn('pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4', route.page === 'road' ? 'bottom-[calc(68px+env(safe-area-inset-bottom))] sm:bottom-6' : 'top-[calc(var(--nav-h)+12px)]')}>
         {saved && (
           <p className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-full border border-line-2 bg-surface-3 py-2.5 pl-4 pr-5 text-[13px] text-text shadow-2xl">
             <Check aria-hidden size={15} className="shrink-0 text-pos" />
@@ -202,7 +208,9 @@ function Gate() {
   return (
     <BookProvider key={session.user.id}>
       <LogProvider>
-        <Shell />
+        <RoadProvider>
+          <Shell />
+        </RoadProvider>
       </LogProvider>
     </BookProvider>
   )

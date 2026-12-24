@@ -1,8 +1,10 @@
 /**
- * Practice, calls and studios. Kept on this device first and sent to the account
+ * Practice, calls, studios and the road. Kept on this device first and sent to the account
  * after, so nothing is lost to a bad connection, and nothing waits for one.
  */
-export type Entry = { id: string; type: 'try' | 'line' | 'call' | 'studio' | 'sales' | 'coach'; at: string; data: Record<string, unknown> }
+export type LogType = 'try' | 'line' | 'call' | 'studio' | 'sales' | 'coach'
+export type RoadType = 'info' | 'mode' | 'backup' | 'skill' | 'part' | 'month' | 'week' | 'score' | 'find' | 'tape'
+export type Entry = { id: string; type: LogType | RoadType; at: string; data: Record<string, unknown> }
 /** Says 'missing' when the account has no table for this yet. */
 export type Remote = {
   read: () => Promise<Entry[]>
@@ -26,6 +28,8 @@ export class Outbox {
   /** null until the account has answered once. */
   home: 'account' | 'device' | null = null
   version = 0
+  /** This browser has no room left, so its own copy is out of date. */
+  full = false
 
   constructor(
     readonly key: string,
@@ -63,6 +67,7 @@ export class Outbox {
   private keep() {
     const write = (rows: Entry[]) => this.shelf.setItem(this.key, JSON.stringify({ rows, queue: [...this.queue] } satisfies Saved))
     const all = [...this.rows.values()]
+    this.full = false
     try {
       write(all)
     } catch {
@@ -71,7 +76,8 @@ export class Outbox {
       try {
         write(all.filter((r) => !old.has(r.id)))
       } catch {
-        /* blocked: it is still on screen, and still on its way to the account */
+        // blocked: it is still on screen, and still on its way to the account
+        this.full = true
       }
     }
     this.tell()

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-const PAGES = ['home', 'frameworks', 'framework', 'cards', 'calls', 'notes', 'note', 'streak'] as const
-/** `id` is the framework or note; on the notes page it is the area. `area` files a new note. */
+const PAGES = ['home', 'frameworks', 'framework', 'cards', 'calls', 'road', 'notes', 'note', 'streak'] as const
+/** `id` is the framework or note; on the notes page it is the area, on My Road which view. `area` files a new note. */
 export type Route = { page: (typeof PAGES)[number]; id?: string; area?: string }
 
 function parse(): Route {
