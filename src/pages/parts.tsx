@@ -143,7 +143,7 @@ export function SidePick({ label, value, onChange }: { label: string; value: Sid
 export const withBlanks = (s: string) =>
   s.split(/(\[[^\]\n]+\])/).map((x, i) =>
     i % 2 ? (
-      <span key={i} className="rounded-[6px] bg-card-1/15 px-1.5 text-card-1">
+      <span key={i} className="rounded-[6px] bg-paper/12 px-1.5 text-paper">
         {x.slice(1, -1)}
       </span>
     ) : (
@@ -157,7 +157,7 @@ export const asTips = (s: string) => {
   if (lines.length < 2) return s
   return lines.map((l, i) => (
     <span key={i} className="mb-1 flex gap-2">
-      <span aria-hidden className="text-card-1">
+      <span aria-hidden className="text-muted">
         •
       </span>
       <span className="min-w-0">{l}</span>
@@ -168,7 +168,7 @@ export const asTips = (s: string) => {
 /** Lines that start with "Them:" are the other person talking. */
 export const asTalk = (s: string) =>
   s.split('\n').map((l, i) => (
-    <span key={i} className={cn('block min-h-[0.5lh]', /^them:/i.test(l) && 'text-[0.94em] text-[#9a3a20]')}>
+    <span key={i} className={cn('block min-h-[0.5lh]', /^them:/i.test(l) && 'text-[0.94em] text-ink/65')}>
       {l}
     </span>
   ))

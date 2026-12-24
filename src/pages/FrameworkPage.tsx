@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { go } from '../hooks/useHashRoute'
 import { useLevel } from '../hooks/useLevel'
 import { LEVELS, MAX, MAX_REPLIES, newPart, nextSort, partsOf, type Framework, type Level, type Part, type Reply } from '../lib/book'
@@ -7,7 +7,27 @@ import { cn } from '../lib/cn'
 import { useBook } from '../lib/store'
 import { sendAfterVoice } from '../lib/voice'
 import { Button, Quiet, Segmented, Voice } from '../ui'
+import { curl, Dot } from './kinds'
+import { Reveal, useQuestion } from './Pushback'
 import { AREA, asTalk, asTips, Back, DeleteButton, Editable, MoveButtons, moved, QUIET_ACTIONS, SidePick, withBlanks } from './parts'
+
+/** The kind's question, above your own words for this one line. */
+function Question({ they }: { they: string }) {
+  const q = useQuestion(they)
+  if (!q) return null
+  return (
+    <p className="mt-1 flex items-start gap-2 text-[15px] text-text">
+      <Dot kind={q.kind} className="mt-1.5" />
+      <span>
+        <span className="text-text-2">{q.name}.</span> {q.ask ? curl(q.ask) : 'Thank them and go.'}
+      </span>
+    </p>
+  )
+}
+/** Behind a tap when the question comes first; right there when there is no question. */
+function Written({ they, children }: { they: string; children: ReactNode }) {
+  return useQuestion(they) ? <Reveal label="What’s written here">{children}</Reveal> : children
+}
 
 /** What to say back to each way they might answer. */
 function Replies({ part, n }: { part: Part; n: number }) {
@@ -28,8 +48,11 @@ function Replies({ part, n }: { part: Part; n: number }) {
           {part.replies.map((r, i) => (
             <li key={i} className="flex gap-2 rounded-[14px] bg-white/[0.04] py-3 pl-4 pr-2">
               <div className="min-w-0 flex-1">
-                <Editable key={`t${r.they}`} label={`answer ${i + 1} to part ${n}`} value={r.they} max={300} onSave={async (v) => !v || edit(i, { they: v })} className="text-[13px] text-card-2" />
+                <Editable key={`t${r.they}`} label={`answer ${i + 1} to part ${n}`} value={r.they} max={300} onSave={async (v) => !v || edit(i, { they: v })} className="text-[14px] text-text" />
+                <Question they={r.they} />
+                <Written they={r.they}>
                 <Editable multiline key={`y${r.you}`} label={`what you say to answer ${i + 1} in part ${n}`} value={r.you} placeholder="What do you say back?" max={1500} onSave={(you) => edit(i, { you })} className="mt-1 text-[15px] leading-relaxed text-text" />
+                </Written>
               </div>
               <DeleteButton label={`answer ${i + 1} to part ${n}`} onDelete={() => save(part.replies.filter((_, k) => k !== i))} />
             </li>
@@ -56,6 +79,11 @@ function Replies({ part, n }: { part: Part; n: number }) {
       )}
     </div>
   )
+}
+
+/** The higher the level, the less it shows until you ask. */
+function Hidden({ when, label = 'Show the words', paper, children }: { when: boolean; label?: string; paper?: boolean; children: ReactNode }) {
+  return when ? <Reveal label={label} paper={paper} className="mt-2">{children}</Reveal> : children
 }
 
 /** Wide enough to read, and no lonely last step where it can be helped. */
@@ -116,7 +144,7 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
             {parts.map((p, i) => (
               <li key={p.id} className="panel group flex min-w-0 flex-col p-4">
                 <div className="flex min-h-8 items-center justify-between gap-2">
-                  <span aria-hidden className="num text-[13px] text-card-1">
+                  <span aria-hidden className="num text-[13px] text-muted">
                     {i + 1}
                   </span>
                   <span className={QUIET_ACTIONS}>
@@ -128,10 +156,12 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
                   <Editable label={`title of part ${i + 1}`} value={p.title} max={MAX.name} onSave={async (t) => !t || patch('framework_parts', p.id, { title: t })} className="text-[17px] leading-tight text-text" />
                 </h3>
                 <Editable multiline label={`goal of part ${i + 1}`} value={p.goal} placeholder="What is it for?" max={MAX.goal} onSave={(goal) => patch('framework_parts', p.id, { goal })} className="mt-1.5 text-[14px] leading-snug text-text" />
+                <Hidden when={level === 4}>
                 <Editable multiline render={asTips} label={`tip for part ${i + 1}`} value={p.tip} placeholder="Add tips, one per line" max={MAX.tip} onSave={(tip) => patch('framework_parts', p.id, { tip })} className="mt-3 text-[14px] leading-snug text-text-2" />
                 <div className="mt-auto pt-3">
                   <Editable multiline render={withBlanks} label={`what to say in part ${i + 1}`} value={p.say} placeholder="What do you say? Put [blanks] in brackets." max={MAX.say} onSave={(say) => patch('framework_parts', p.id, { say })} className="border-t border-line pt-3 text-[15px] leading-[1.6] text-text" />
                 </div>
+                </Hidden>
               </li>
             ))}
           </ol>
@@ -159,6 +189,7 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
               <Editable label="who the example is about" value={f.example} placeholder="who is it about?" quiet="!text-ink/60" max={MAX.name} onSave={(example) => patch('frameworks', f.id, { example })} />
             </span>
           </h2>
+          <Hidden when={level >= 3} label="Show the example" paper>
           <ol className="mt-4 grid gap-4">
             {parts.map((p, i) => (
               <li key={p.id} className="grid gap-x-5 gap-y-1 sm:grid-cols-[170px_minmax(0,1fr)]">
@@ -169,6 +200,7 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
               </li>
             ))}
           </ol>
+          </Hidden>
         </section>
       )}
 

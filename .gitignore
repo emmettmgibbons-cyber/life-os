@@ -6,3 +6,6 @@ dist
 .env
 .env.*
 !.env.example
+
+# private kit with prices and scripts: never in this public repo
+.claude/skills/closer-*

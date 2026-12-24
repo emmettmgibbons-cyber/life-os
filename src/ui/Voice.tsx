@@ -7,9 +7,9 @@ const mac = /Mac/i.test(navigator.userAgent) && !/iPhone|iPad/i.test(navigator.u
 
 /**
  * A microphone for the one text field inside it. Alt+V (Option+V) works from the field.
- * `line` is for names and titles, `list` for one thing per line: neither gets full stops added. `small` is an icon beside the field.
+ * `line` is for names and titles, `list` for one thing per line: neither gets full stops added. `small` is an icon beside the field. `paper` sits on a cream card.
  */
-export function Voice({ label, kind = 'text', small, className, bar, children }: { label: string; kind?: 'text' | 'list' | 'line'; small?: boolean; className?: string; bar?: string; children: ReactNode }) {
+export function Voice({ label, kind = 'text', small, paper, className, bar, children }: { label: string; kind?: 'text' | 'list' | 'line'; small?: boolean; paper?: boolean; className?: string; bar?: string; children: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null)
   const v = useVoice()
   const field = () => wrap.current?.querySelector<TextBox>('textarea, input') ?? null
@@ -40,16 +40,16 @@ export function Voice({ label, kind = 'text', small, className, bar, children }:
       className={cn(
         'relative flex shrink-0 items-center justify-center gap-2 rounded-full border text-[14px] transition-colors',
         small ? 'size-10' : 'h-11 px-5',
-        on ? 'border-card-2 bg-card-2 font-medium text-ink' : 'border-line-2 bg-surface-3 text-text hover:border-white/30',
+        on ? 'border-text bg-text font-medium text-bg' : 'border-line-2 bg-surface-3 text-text hover:border-white/30',
       )}
     >
-      {on && v.status === 'on' && <span aria-hidden className="voice-ring absolute inset-0 rounded-full border-2 border-card-2" />}
+      {on && v.status === 'on' && <span aria-hidden className="voice-ring absolute inset-0 rounded-full border-2 border-current" />}
       {on ? <Square aria-hidden size={13} fill="currentColor" /> : <Mic aria-hidden size={17} strokeWidth={1.7} />}
       {!small && (on ? 'Stop' : 'Speak')}
     </button>
   )
   const status = (
-    <p role="status" className={cn('min-w-0 text-[13px] leading-snug', mine && v.problem ? 'text-neg' : 'text-text-2')}>
+    <p role="status" className={cn('min-w-0 text-[13px] leading-snug', paper ? 'text-ink' : mine && v.problem ? 'text-neg' : 'text-text-2')}>
       {said}
     </p>
   )

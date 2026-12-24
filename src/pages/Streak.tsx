@@ -5,6 +5,7 @@ import { go, hrefFor } from '../hooks/useHashRoute'
 import { useStreak } from '../hooks/useStreak'
 import { cn } from '../lib/cn'
 import { today } from '../lib/format'
+import { useLog } from '../lib/log'
 import { useBook } from '../lib/store'
 import { MAX_FREEZES, MILESTONES, nextMilestone, promptFor, shiftDay, STAGES, stageOf, type Streak } from '../lib/streak'
 import { Button } from '../ui'
@@ -43,36 +44,30 @@ function Day({ day, s, label }: { day: string; s: Streak; label: string }) {
     <span
       role="img"
       aria-label={`${utc(day, { month: 'long', day: 'numeric' })}: ${done ? 'done' : frozen ? 'saved by a freeze' : now ? 'not done yet' : 'nothing'}`}
-      className={cn('grid aspect-square w-full max-w-9 place-items-center rounded-full text-[12px]', done ? 'bg-card-2 font-medium text-ink' : frozen ? 'bg-ice/25 text-ice' : 'bg-white/[0.05] text-muted', now && 'ring-2 ring-white/40 ring-offset-2 ring-offset-bg')}
+      className={cn('grid aspect-square w-full max-w-9 place-items-center rounded-full text-[12px]', done ? 'bg-paper font-medium text-ink' : frozen ? 'bg-ice/25 text-ice' : 'bg-white/[0.05] text-muted', now && 'ring-2 ring-white/40 ring-offset-2 ring-offset-bg')}
     >
       {frozen ? <Snowflake size={13} /> : label}
     </span>
   )
 }
 
-/** Across the top of the dashboard. */
-export function StreakBand({ add }: { add: (k: Kind) => void }) {
+/** A quiet row. The flame is a side effect of showing up, not the point. */
+export function StreakBand() {
   const s = useStreak()
   const week = Array.from({ length: 7 }, (_, i) => shiftDay(today(), i - 6))
   return (
-    <section aria-label="Streak" className="panel flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-4">
-      <a href={hrefFor({ page: 'streak' })} aria-label="Open your streak" className="flex min-w-0 flex-1 basis-[280px] items-center gap-4">
-        <Flame stage={stageOf(s.current)} awake={s.doneToday} size={84} className="shrink-0" />
-        <span className="min-w-0">
-          <span className="block text-[22px] leading-tight text-text">{s.current ? `${s.current} day streak` : 'Light your first spark'}</span>
-          <span className="mt-1 block text-[14px] leading-snug text-text-2">{message(s)}</span>
-        </span>
+    <section aria-label="Streak" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-1">
+      <a href={hrefFor({ page: 'streak' })} aria-label="Open your streak" className="flex min-h-11 items-center gap-3 text-[14px] text-text-2 hover:text-text">
+        <Flame stage={s.doneToday ? stageOf(s.current) : 0} awake={s.doneToday} size={26} />
+        {s.current ? `${count(s.current, 'day')} in a row${s.doneToday ? '' : '. Today isn’t in yet'}` : 'A card, a call or a note counts as a day'}
       </a>
-      <div className="flex w-full max-w-[250px] gap-1.5 max-sm:max-w-none max-sm:justify-between">
+      <div className="flex gap-1.5">
         {week.map((d) => (
-          <Day key={d} day={d} s={s} label={utc(d, { weekday: 'narrow' })} />
+          <span key={d} className="w-7">
+            <Day day={d} s={s} label={utc(d, { weekday: 'narrow' })} />
+          </span>
         ))}
       </div>
-      {!s.doneToday && (
-        <Button variant="primary" className="max-sm:w-full" onClick={() => add('note')}>
-          Write today’s note
-        </Button>
-      )}
     </section>
   )
 }
@@ -115,11 +110,14 @@ function Month({ s }: { s: Streak }) {
 export function StreakPage({ add }: { add: (k: Kind) => void }) {
   const s = useStreak()
   const { activity } = useBook().book
+  const { tries, calls } = useLog()
   const distinct = (kind: string) => new Set(activity.filter((a) => a.kind === kind).map((a) => a.item_id)).size
   const stage = stageOf(s.current)
   const stats: [string, number][] = [
     ['Best streak', s.best],
     ['Days you showed up', s.days.size],
+    ['Cards answered', tries.length],
+    ['Calls logged', calls.length],
     ['Notes written', distinct('note')],
     ['Framework parts worked on', distinct('framework')],
   ]
@@ -133,10 +131,10 @@ export function StreakPage({ add }: { add: (k: Kind) => void }) {
           <p className="mt-2 text-[15px] leading-relaxed text-text-2">{message(s)}</p>
           {!s.doneToday && (
             <div className="mt-5 flex gap-2 max-sm:justify-center">
-              <Button variant="primary" onClick={() => add('note')}>
-                Write today’s note
+              <Button variant="primary" onClick={() => go({ page: 'cards' })}>
+                Do a few cards
               </Button>
-              <Button onClick={() => go({ page: 'frameworks' })}>Improve a framework</Button>
+              <Button onClick={() => add('note')}>Write today’s note</Button>
             </div>
           )}
         </div>
@@ -154,11 +152,11 @@ export function StreakPage({ add }: { add: (k: Kind) => void }) {
       <div className="grid items-start gap-5 lg:grid-cols-[420px_minmax(0,1fr)]">
         <Month s={s} />
         <div className="flex flex-col gap-5">
-          <dl className="grid grid-cols-2 gap-5">
+          <dl className="panel px-5 py-2">
             {stats.map(([label, n]) => (
-              <div key={label} className="panel flex flex-col-reverse p-5">
-                <dt className="mt-1.5 text-[13px] text-muted">{label}</dt>
-                <dd className="text-[28px] leading-none text-text">{n}</dd>
+              <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 last:border-0">
+                <dt className="text-[14px] text-text-2">{label}</dt>
+                <dd className="text-[16px] text-text">{n}</dd>
               </div>
             ))}
           </dl>
@@ -179,7 +177,7 @@ export function StreakPage({ add }: { add: (k: Kind) => void }) {
   )
 }
 
-/** Pops up the first time each day counts, bigger on a milestone. Never takes focus, so you can keep typing. */
+/** Only on a milestone. Never takes focus, so you can keep going. */
 export function Celebration() {
   const s = useStreak()
   const reduce = useReducedMotion()
@@ -189,14 +187,13 @@ export function Celebration() {
   useEffect(() => {
     const was = before.current
     before.current = s
-    if (s.doneToday && !was.doneToday) setDay(s.current)
+    if (s.doneToday && !was.doneToday && MILESTONES.includes(s.current)) setDay(s.current)
   }, [s])
-  const big = day !== null && MILESTONES.includes(day)
   useEffect(() => {
     if (day === null) return
-    const t = window.setTimeout(() => setDay(null), big ? 7000 : 3500)
+    const t = window.setTimeout(() => setDay(null), 6000)
     return () => window.clearTimeout(t)
-  }, [day, big])
+  }, [day])
 
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 sm:bottom-8">
@@ -209,18 +206,12 @@ export function Celebration() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: reduce ? 0 : 20 }}
             transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-            className={cn('pointer-events-auto relative flex items-center rounded-[24px] border border-line-2 bg-surface-2 text-left shadow-[0_20px_50px_-10px_rgb(0_0_0/0.8)]', big ? 'flex-col gap-3 px-10 pb-7 pt-8 text-center' : 'gap-3 py-3 pl-4 pr-6')}
+            className={cn('pointer-events-auto relative flex items-center rounded-[24px] border border-line-2 bg-surface-2 text-left shadow-[0_20px_50px_-10px_rgb(0_0_0/0.8)]', 'gap-3 py-3 pl-4 pr-6')}
           >
-            {big &&
-              !reduce &&
-              Array.from({ length: 18 }, (_, i) => {
-                const a = (i / 18) * Math.PI * 2
-                return <motion.span key={i} aria-hidden className={cn('absolute left-1/2 top-24 size-2 rounded-full', ['bg-card-1', 'bg-card-2', 'bg-card-3'][i % 3])} initial={{ x: 0, y: 0, opacity: 1 }} animate={{ x: Math.cos(a) * (130 + (i % 3) * 30), y: Math.sin(a) * (110 + (i % 3) * 25), opacity: 0 }} transition={{ duration: 1.3, delay: 0.25, ease: 'easeOut' }} />
-              })}
-            <Flame stage={stageOf(day)} awake size={big ? 140 : 52} />
+            <Flame stage={stageOf(day)} awake size={52} />
             <span>
-              <span className={cn('block text-text', big ? 'text-[24px]' : 'text-[15px]')}>{day === 1 ? 'Your streak has started' : `${day} days in a row`}</span>
-              <span className="mt-0.5 block text-[13px] text-text-2">{big ? (day <= 100 ? `Your flame grew: ${STAGES[stageOf(day)]}` : 'A new record to be proud of') : 'Today counts. See you tomorrow.'}</span>
+              <span className="block text-[15px] text-text">{day} days in a row</span>
+              <span className="mt-0.5 block text-[13px] text-text-2">{day <= 100 ? `Your flame grew: ${STAGES[stageOf(day)]}` : 'Your longest yet'}</span>
             </span>
           </motion.button>
         )}

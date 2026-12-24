@@ -27,7 +27,7 @@
   --color-pos: #5ad18f;
   --color-neg: #f2706e;
 
-  /* notecards: mint, coral and butter backs, a cream front */
+  /* the switch and the notecards */
   --color-card-1: #5fd0b5;
   --color-card-2: #ff7f5e;
   --color-card-3: #f6cf5b;
@@ -51,6 +51,15 @@
   --gap: 20px;
   --nav-h: 56px;
   color-scheme: dark;
+
+  /* one colour for each kind of pushback, everywhere. Colour means the kind and nothing else */
+  --k-brushoff: #f1cb59;
+  --k-covered: #5fd0b5;
+  --k-doubt: #ff7f5e;
+  --k-money: #8fb8f0;
+  --k-stall: #d3a6ea;
+  --k-letgo: #c9c3b8;
+  --k-new: #c9c3b8;
 }
 
 /* on a phone the cold calls / closing switch gets its own row */
