@@ -5,6 +5,9 @@ import { Button, Field, Input, Select } from '../../ui'
 import { AREA, GROW } from '../parts'
 import type { Say } from './bits'
 
+/** Only what was changed here, so it can't put back what another device changed meanwhile. */
+const edits = <T extends object>(was: T, now: T) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== was[k as keyof T])) as Partial<T>
+
 const TEXTS = [
   ['learn', 'What to learn'],
   ['drill', 'Practice it'],
@@ -15,12 +18,13 @@ const TEXTS = [
 
 export function WeekForm({ week, say, close }: { week: Week; say: Say; close: () => void }) {
   const { road, editWeek } = useRoad()
+  const [was] = useState(week)
   const [w, set] = useState(week)
   const [error, setError] = useState('')
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const { title, skill, learn, drill, use, practice, got_it } = w
-    const r = editWeek(week.id, { title: title.trim() || week.title, skill, learn, drill, use, practice, got_it }, w.start === week.start ? undefined : w.start)
+    const { start, ...words } = edits(was, { ...w, title: w.title.trim() || was.title })
+    const r = editWeek(week.id, words, start)
     if (typeof r === 'string') return setError(r)
     say({ text: 'Saved.', undo: r })
     close()
@@ -57,11 +61,12 @@ export function WeekForm({ week, say, close }: { week: Week; say: Say; close: ()
 
 export function PartForm({ part, say, close }: { part: RoadPart; say: Say; close: () => void }) {
   const { editPart } = useRoad()
+  const [was] = useState(part)
   const [p, set] = useState(part)
   const [error, setError] = useState('')
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const r = editPart(part.id, { title: p.title.trim() || part.title, name: p.name.trim() || part.name, note: p.note, start: p.start, end: p.end })
+    const r = editPart(part.id, edits(was, { ...p, title: p.title.trim() || was.title, name: p.name.trim() || was.name }))
     if (typeof r === 'string') return setError(r)
     say({ text: 'Saved.', undo: r })
     close()

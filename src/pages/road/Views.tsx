@@ -109,9 +109,12 @@ function Lines() {
   )
 }
 
+/** Kept while you look at another tab. */
+let typed = ''
+
 export function SkillsView({ say }: { say: Say }) {
   const { road, saveFind, score, full } = useRoad()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(typed)
   const [to, setTo] = useState(road.skills[0]?.id ?? LATER)
   /** A find that needs a spot, while you pick the one that gives it up. */
   const [waiting, setWaiting] = useState<Partial<Find> & { text: string; to: string } | null>(null)
@@ -120,7 +123,7 @@ export function SkillsView({ say }: { say: Say }) {
     const undo = saveFind(f, swap)
     if (!undo) return
     setWaiting(null)
-    if (!f.id) setText('')
+    if (!f.id) setText((typed = ''))
     const name = f.to === LATER ? 'Later' : skillName(road, f.to)
     say({ text: swap ? `Added to ${name}. “${swap.text}” went to Later.` : `Added to ${name}.`, undo })
   }
@@ -164,7 +167,7 @@ export function SkillsView({ say }: { say: Say }) {
             </label>
             <div className="mt-3 grid gap-2 md:grid-cols-[1fr_220px]">
               <Voice label="your find" kind="line" small paper>
-                <input id="find" value={text} maxLength={240} onChange={(e) => setText(e.target.value)} className="h-12 w-full rounded-[14px] border border-ink/25 bg-white/50 px-4 text-[16px] text-ink outline-none focus:border-ink" />
+                <input id="find" value={text} maxLength={240} onChange={(e) => setText((typed = e.target.value))} className="h-12 w-full rounded-[14px] border border-ink/25 bg-white/50 px-4 text-[16px] text-ink outline-none focus:border-ink" />
               </Voice>
               <select aria-label="Which skill" value={to} onChange={(e) => setTo(e.target.value)} className="h-12 w-full rounded-[14px] border border-ink/25 bg-white/50 px-3 text-[16px] text-ink outline-none focus:border-ink">
                 {road.skills.map((s) => (

@@ -195,7 +195,7 @@ export function MyRoad({ onSaved }: { onSaved: Say }) {
     )
   const keep = <Keep today={today} load={load} />
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 [overflow-wrap:anywhere] [&_.break-words]:[overflow-wrap:anywhere]">
       <Segmented id="road" big label="My Road" options={VIEWS} value={view} onChange={(v) => (setMonth(null), show(v))} />
       {view === 'week' && <WeekView today={today} month={month} setAsked={setMonth} say={onSaved} />}
       {view === 'year' && <YearView today={today} open={(k) => (setMonth(k), go({ page: 'road', id: 'week', area: 'month' }))} />}

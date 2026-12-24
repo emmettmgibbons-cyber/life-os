@@ -1,6 +1,6 @@
 /** The road as saved rows, and as one file you can keep. */
 import type { Entry, RoadType } from './outbox'
-import { addDays, after, inOrder, isDay, mondayOf, type Find, type Month, type Road, type RoadPart, type Score, type Skill, type Tape, type Week } from './road'
+import { addDays, after, inOrder, isDay, LATER, MAX_FINDS, mondayOf, type Find, type Month, type Road, type RoadPart, type Score, type Skill, type Tape, type Week } from './road'
 
 type Raw = Record<string, unknown>
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -55,8 +55,8 @@ export function roadFrom(rows: Iterable<Entry>): Road {
 
 /* ── one file ── */
 export type TapeFile = { id: string; mime: string; data: string }
-export type Backup = { app: 'life-os-road'; version: 1; saved: string; rows: Entry[]; tapes: TapeFile[] }
-export const makeBackup = (rows: Entry[], tapes: TapeFile[], saved: string): Backup => ({ app: 'life-os-road', version: 1, saved, rows: rows.filter((r) => r.type !== 'backup'), tapes })
+export type Backup = { app: 'life-os-road'; version: 1; saved: string; by?: string; rows: Entry[]; tapes: TapeFile[] }
+export const makeBackup = (rows: Entry[], tapes: TapeFile[], saved: string, by: string): Backup => ({ app: 'life-os-road', version: 1, saved, by, rows: rows.filter((r) => r.type !== 'backup'), tapes })
 const TYPES: string[] = ['info', 'mode', 'skill', 'part', 'month', 'week', 'score', 'find', 'tape'] satisfies RoadType[]
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export const isBackup = (f: unknown): f is Backup => (f as Backup)?.app === 'life-os-road'
@@ -66,6 +66,23 @@ export function readBackup(f: Backup): Backup | string {
   const ok = f.rows.every((r) => UUID.test(r?.id) && TYPES.includes(r.type) && !Number.isNaN(Date.parse(r.at)) && r.data && typeof r.data === 'object') && f.tapes.every((t) => UUID.test(t?.id) && typeof t.data === 'string')
   const dated = f.rows.every((r) => r.type !== 'week' || (isDay(r.data.start) && Number(r.data.len) >= 1))
   return ok && dated ? f : 'This backup is damaged. Try an older one.'
+}
+
+/** A backup made under another login: the same things get the ids they have here, so nothing shows up twice. */
+export async function asMine(f: Backup, here: Map<string, Entry>, uid: string): Promise<Backup> {
+  if (!f.by || f.by === uid) return f
+  const ids = new Map<string, string>()
+  const weeks = f.rows.filter((r) => r.type === 'week').length
+  for (let n = 0; n <= weeks; n++) ids.set(await idFor(f.by, `week:${n}`), await idFor(uid, `week:${n}`))
+  for (const r of f.rows) {
+    if (ids.has(r.id)) continue
+    const key = str(r.data.key)
+    const one = r.type === 'info' || r.type === 'mode'
+    const mine = one || key ? [...here.values()].find((x) => x.type === r.type && (one || x.data.key === key)) : undefined
+    ids.set(r.id, mine?.id ?? (await idFor(uid, one ? `${r.type}:${r.type}` : key ? `${r.type}:${key}` : `from:${r.id}`)))
+  }
+  const to = <T extends { id: string }>(x: T): T => ({ ...x, id: ids.get(x.id) ?? x.id })
+  return { ...f, by: uid, rows: f.rows.map(to), tapes: f.tapes.map(to) }
 }
 
 /** Same words in, same words out, whatever order a database hands the fields back in. */
@@ -104,6 +121,13 @@ export function restoreRows(here: Map<string, Entry>, file: Entry[], useFile: bo
   const newer = (r: Entry) => (here.get(r.id)?.data.done && !r.data.done ? { ...r.data, done: here.get(r.id)!.data.done } : r.data)
   const put = new Map([...c.missing, ...(useFile ? c.different.map((r) => ({ ...r, at: now, data: newer(r) })) : [])].map((r) => [r.id, r]))
   const all = new Map([...here, ...put])
+  // five finds for each skill still holds: the ones that don't fit wait in Later
+  for (const r of [...put.values()].filter((x) => x.type === 'find' && x.data.to !== LATER)) {
+    if ([...all.values()].filter((x) => x.type === 'find' && x.data.to === r.data.to).length <= MAX_FINDS) continue
+    const later = { ...r, at: now, data: { ...r.data, to: LATER } }
+    put.set(r.id, later)
+    all.set(r.id, later)
+  }
   const before = roadFrom(all.values()).weeks
   for (const w of settle(before)) {
     const was = before.find((x) => x.id === w.id)!

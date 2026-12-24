@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Entry } from './outbox'
 import { after, currentWeek, inOrder, type Week } from './road'
-import { compare, idFor, makeBackup, readBackup, restoreRows, roadFrom, rowsFromRoad, same, SEED_AT, settle } from './roadFile'
+import { asMine, compare, idFor, makeBackup, readBackup, restoreRows, roadFrom, rowsFromRoad, same, SEED_AT, settle } from './roadFile'
 import { toBytes, toText, wav } from './tapes'
 
 const U = '00000000-0000-0000-0000-000000000001'
@@ -30,7 +30,7 @@ test('says no to files that are not a road', async () => {
 })
 test('a backup comes back exactly the same into an empty browser', async () => {
   const a = await rows()
-  const b = readBackup(JSON.parse(JSON.stringify(makeBackup(a, [], LATER))))
+  const b = readBackup(JSON.parse(JSON.stringify(makeBackup(a, [], LATER, U))))
   if (typeof b === 'string') throw new Error(b)
   const back = restoreRows(new Map(), b.rows, false, LATER)
   expect(back).toEqual(a)
@@ -70,4 +70,21 @@ test('an older backup can’t take away a line you wrote since', async () => {
   const w = a.find((r) => r.data.title === 'W0')!
   here.set(w.id, { ...w, at: LATER, data: { ...w.data, title: 'New name', done: { line: 'mine', on: '2026-12-27' } } })
   expect(restoreRows(here, a, true, LATER)[0].data).toMatchObject({ title: 'W0', done: { line: 'mine' } })
+})
+test('a backup from another login fits onto the road here instead of doubling it', async () => {
+  const V = '00000000-0000-0000-0000-000000000002'
+  const tape = await idFor(U, 'a tape')
+  const theirs = [...(await rows()).map((r) => (r.data.title === 'W0' ? { ...r, at: LATER, data: { ...r.data, done: { line: 'mine', on: '2026-12-27' } } } : r)), { id: tape, type: 'tape', at: LATER, data: { n: 1 } } as Entry]
+  const here = map((await rowsFromRoad(file, V)) as Entry[])
+  const f = await asMine(makeBackup(theirs, [{ id: tape, mime: 'a', data: '' }], LATER, U), here, V)
+  expect(compare(here, f.rows)).toMatchObject({ missing: [{ type: 'tape' }], different: [{ data: { title: 'W0' } }] })
+  expect(f.tapes[0].id).toBe(f.rows.at(-1)!.id)
+  expect(f.tapes[0].id).not.toBe(tape)
+  const again = await asMine(makeBackup(theirs, [], LATER, U), here, V)
+  expect(again.rows).toEqual(f.rows)
+})
+test('loading a backup never leaves six finds in one skill', () => {
+  const find = (n: number) => ({ id: `f${n}`, type: 'find', at: LATER, data: { to: 'x', text: `${n}`, on: LATER } }) as Entry
+  const out = restoreRows(map([2, 3, 4, 5, 6].map(find)), [1, 2, 3, 4, 5].map(find), false, LATER)
+  expect(out).toMatchObject([{ id: 'f1', data: { to: 'later' } }])
 })

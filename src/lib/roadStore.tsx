@@ -4,7 +4,7 @@ import { useAuth } from './auth'
 import { dayKey, today } from './format'
 import type { Entry, RoadType } from './outbox'
 import { addDays, bringForward, changed, finishWeek, keepWeek, LATER, MAX_FINDS, moveWeek, roadEnd, unkeepWeek, type Find, type NewWeek, type RoadPart, type Topic, type Week } from './road'
-import { compare, isBackup, settle, makeBackup, readBackup, restoreRows, roadFrom, rowsFromRoad, type Backup, type Compare } from './roadFile'
+import { asMine, compare, isBackup, settle, makeBackup, readBackup, restoreRows, roadFrom, rowsFromRoad, type Backup, type Compare } from './roadFile'
 import { dropTape, loadTape, saveTape, sendTapes, toBytes, toText, waitingTapes, type Recorded } from './tapes'
 
 const stamp = () => new Date().toISOString()
@@ -130,7 +130,7 @@ function useStore(uid: string) {
           if (got) tapes.push({ id: t.id, mime: got.mime, data: toText(got.bytes) })
           else lost.push(t.n)
         }
-        return { file: makeBackup([...box.rows.values()], tapes, stamp()), lost }
+        return { file: makeBackup([...box.rows.values()], tapes, stamp(), uid), lost }
       },
       backedUp: () => put([row('backup', { id: [...box.rows.values()].find((r) => r.type === 'backup')?.id ?? crypto.randomUUID(), on: today() })]),
 
@@ -145,8 +145,10 @@ function useStore(uid: string) {
         // so what other devices saved is known before anything is compared
         await box.pull()
         if (isBackup(f)) {
-          const file = readBackup(f)
-          return typeof file === 'string' ? file : { kind: 'backup', file, diff: compare(box.rows, file.rows), tapes: file.tapes.length }
+          const read = readBackup(f)
+          if (typeof read === 'string') return read
+          const file = await asMine(read, box.rows, uid)
+          return { kind: 'backup', file, diff: compare(box.rows, file.rows), tapes: file.tapes.length }
         }
         const rows = await rowsFromRoad(f, uid)
         return typeof rows === 'string' ? rows : { kind: 'road', add: rows.filter((r) => !box.rows.has(r.id)) }

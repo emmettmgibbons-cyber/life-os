@@ -276,7 +276,7 @@ export function readPlan(raw: string, r: Pick<Road, 'weeks' | 'skills'>, t: Targ
     weeks.push({ start, len: 1, skill, title, learn: text(row.learn), drill: text(row.drill), use: text(row.use), practice: text(row.practice) || text(row.use), got_it: text(row.got_it), book: text(row.book), why: text(row.why), month: t.month.key })
   }
   if (!weeks.length) return `None of those fit. ${skipped[0]}`
-  return { title: text(o.month?.title) || t.month.title, weeks: weeks.sort((a, b) => a.start.localeCompare(b.start)), skipped }
+  return { title: (t.month.pencil && text(o.month?.title)) || t.month.title, weeks: weeks.sort((a, b) => a.start.localeCompare(b.start)), skipped }
 }
 
 /* ── the cards that go with a week ── */

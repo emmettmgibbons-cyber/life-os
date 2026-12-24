@@ -17,6 +17,13 @@ export class Refused extends Error {}
 type Saved = { rows: Entry[]; queue: [string, 'put' | 'del'][] }
 type Shelf = Pick<Storage, 'getItem' | 'setItem'>
 
+/** `done: null` tells the account to let go of a finished line. It's said once: kept, it would wipe a line written later. */
+export const calm = (r: Entry): Entry => {
+  if (r.type !== 'week' || r.data.done !== null) return r
+  const { done: _, ...data } = r.data
+  return { ...r, data }
+}
+
 const BATCH = 200
 const KEEP = 1500
 
@@ -141,7 +148,11 @@ export class Outbox {
       return
     }
     // changed again while it was on its way: keep that one waiting
-    ids.forEach((id, i) => this.queue.get(id) === kind && this.rows.get(id) === sent[i] && this.queue.delete(id))
+    ids.forEach((id, i) => {
+      if (this.queue.get(id) !== kind || this.rows.get(id) !== sent[i]) return
+      this.queue.delete(id)
+      if (sent[i]) this.rows.set(id, calm(sent[i]))
+    })
     this.keep()
   }
 
@@ -153,7 +164,7 @@ export class Outbox {
     try {
       const rows = await this.remote.read()
       for (const id of this.queue.keys()) touched.add(id)
-      const next = new Map(rows.filter((r) => !touched.has(r.id)).map((r) => [r.id, r]))
+      const next = new Map(rows.filter((r) => !touched.has(r.id)).map((r) => [r.id, calm(r)]))
       for (const id of touched) {
         const mine = this.rows.get(id)
         if (mine) next.set(id, mine)

@@ -277,9 +277,9 @@ export function WeekView({ today, month: asked, setAsked, say }: { today: string
       {mode === 'plan' && target ? (
         <Plan target={target} today={today} say={say} close={() => setMode('see')} saved={() => (setMode('see'), setAsked(target.month.key))} />
       ) : mode === 'edit' && week ? (
-        <WeekForm key={week.id} week={week} say={say} close={() => setMode('see')} />
+        <WeekForm key={week.id} week={week} say={say} close={() => show(week.id)} />
       ) : week ? (
-        <WeekCard key={week.id} week={week} now={week.id === now?.id} today={today} say={say} edit={() => setMode('edit')} close={() => (show(null), setAsked(null))} />
+        <WeekCard key={week.id} week={week} now={week.id === now?.id} today={today} say={say} edit={() => (setPicked(week.id), setMode('edit'))} close={() => (show(null), setAsked(null))} />
       ) : (
         <NoWeek today={today} plan={() => setMode('plan')} open={show} />
       )}

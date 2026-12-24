@@ -229,7 +229,7 @@ export function Tapes({ today, say }: { today: string; say: Say }) {
           <br />
           {part(t)}
         </p>
-        <DeleteButton label={`Tape ${t.n}`} onDelete={() => dropTape(t.id).then(() => say({ text: `Tape ${t.n} is deleted.` }))} />
+        <DeleteButton label={`Tape ${t.n}`} onDelete={() => dropTape(t.id).then(() => say({ text: `Tape ${t.n} is deleted.` }), () => say({ text: `Tape ${t.n} couldn’t be deleted. Check your connection and try again.` }))} />
       </div>
     </div>
   )
