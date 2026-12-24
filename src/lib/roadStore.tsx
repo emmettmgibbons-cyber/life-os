@@ -42,8 +42,8 @@ function useStore(uid: string) {
       if (rows.length) box.put(...rows)
       if (gone.length) box.del(...gone)
       return () => {
-        // the account keeps a finished line unless it is told plainly to let go of it
-        const back = before.flatMap((r) => (r ? [{ ...r, at: stamp(), data: r.type === 'week' && !r.data.done && box.rows.get(r.id)?.data.done ? { ...r.data, done: null } : r.data }] : []))
+        // the account keeps a finished line unless it is told which one to let go of
+        const back = before.flatMap((r) => (r ? [{ ...r, at: stamp(), data: r.type === 'week' && !r.data.done && box.rows.get(r.id)?.data.done ? { ...r.data, undid: box.rows.get(r.id)!.data.done } : r.data }] : []))
         const fresh = ids.filter((_, i) => !before[i])
         if (back.length) box.put(...back)
         if (fresh.length) box.del(...fresh)

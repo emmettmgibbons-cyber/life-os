@@ -17,10 +17,10 @@ export class Refused extends Error {}
 type Saved = { rows: Entry[]; queue: [string, 'put' | 'del'][] }
 type Shelf = Pick<Storage, 'getItem' | 'setItem'>
 
-/** `done: null` tells the account to let go of a finished line. It's said once: kept, it would wipe a line written later. */
+/** `undid` tells the account which finished line to let go of. Once it has been told, that note goes. */
 export const calm = (r: Entry): Entry => {
-  if (r.type !== 'week' || r.data.done !== null) return r
-  const { done: _, ...data } = r.data
+  if (r.type !== 'week' || !('undid' in r.data)) return r
+  const { undid: _, ...data } = r.data
   return { ...r, data }
 }
 

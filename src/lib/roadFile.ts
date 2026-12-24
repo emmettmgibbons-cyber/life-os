@@ -1,5 +1,5 @@
 /** The road as saved rows, and as one file you can keep. */
-import type { Entry, RoadType } from './outbox'
+import { calm, type Entry, type RoadType } from './outbox'
 import { addDays, after, inOrder, isDay, LATER, MAX_FINDS, mondayOf, type Find, type Month, type Road, type RoadPart, type Score, type Skill, type Tape, type Week } from './road'
 
 type Raw = Record<string, unknown>
@@ -56,7 +56,7 @@ export function roadFrom(rows: Iterable<Entry>): Road {
 /* ── one file ── */
 export type TapeFile = { id: string; mime: string; data: string }
 export type Backup = { app: 'life-os-road'; version: 1; saved: string; by?: string; rows: Entry[]; tapes: TapeFile[] }
-export const makeBackup = (rows: Entry[], tapes: TapeFile[], saved: string, by: string): Backup => ({ app: 'life-os-road', version: 1, saved, by, rows: rows.filter((r) => r.type !== 'backup'), tapes })
+export const makeBackup = (rows: Entry[], tapes: TapeFile[], saved: string, by: string): Backup => ({ app: 'life-os-road', version: 1, saved, by, rows: rows.filter((r) => r.type !== 'backup').map(calm), tapes })
 const TYPES: string[] = ['info', 'mode', 'skill', 'part', 'month', 'week', 'score', 'find', 'tape'] satisfies RoadType[]
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export const isBackup = (f: unknown): f is Backup => (f as Backup)?.app === 'life-os-road'
@@ -73,6 +73,8 @@ export async function asMine(f: Backup, here: Map<string, Entry>, uid: string): 
   if (!f.by || f.by === uid) return f
   const ids = new Map<string, string>()
   const weeks = f.rows.filter((r) => r.type === 'week').length
+  // things that started here and are on their way back keep the ids they started with
+  for (const x of here.values()) ids.set(await idFor(f.by, `from:${x.id}`), x.id)
   for (let n = 0; n <= weeks; n++) ids.set(await idFor(f.by, `week:${n}`), await idFor(uid, `week:${n}`))
   for (const r of f.rows) {
     if (ids.has(r.id)) continue

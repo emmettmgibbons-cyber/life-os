@@ -21,9 +21,12 @@ create or replace function public.road_keep_newest() returns trigger language pl
 begin
   if new.at < old.at then return null; end if;
   -- a finished week keeps its line, even if another device moves that week without knowing.
-  -- Only an undo takes it away: that says done is null, instead of leaving it out.
-  if new.type = 'week' and old.data -> 'done' <> 'null'::jsonb and not new.data ? 'done' then
-    new.data := new.data || jsonb_build_object('done', old.data -> 'done');
+  -- Only an undo takes it away, and it has to name that same line.
+  if new.type = 'week' then
+    if old.data ? 'done' and not new.data ? 'done' and new.data -> 'undid' is distinct from old.data -> 'done' then
+      new.data := new.data || jsonb_build_object('done', old.data -> 'done');
+    end if;
+    new.data := new.data - 'undid';
   end if;
   return new;
 end $$;

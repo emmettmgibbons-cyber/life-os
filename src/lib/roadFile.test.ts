@@ -88,3 +88,10 @@ test('loading a backup never leaves six finds in one skill', () => {
   const out = restoreRows(map([2, 3, 4, 5, 6].map(find)), [1, 2, 3, 4, 5].map(find), false, LATER)
   expect(out).toMatchObject([{ id: 'f1', data: { to: 'later' } }])
 })
+test('a backup that goes to another login and back adds nothing twice', async () => {
+  const V = '00000000-0000-0000-0000-000000000002'
+  const mine = [...(await rows()), { id: await idFor(U, 'planned'), type: 'week', at: LATER, data: { ...(await rows()).find((r) => r.type === 'week')!.data, start: '2027-08-02' } } as Entry]
+  const there = await asMine(makeBackup(mine, [], LATER, U), new Map(), V)
+  const back = await asMine(makeBackup(there.rows, [], LATER, V), map(mine), U)
+  expect(compare(map(mine), back.rows)).toEqual({ missing: [], different: [], same: mine.length })
+})

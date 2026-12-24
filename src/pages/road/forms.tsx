@@ -24,7 +24,7 @@ export function WeekForm({ week, say, close }: { week: Week; say: Say; close: ()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const { start, ...words } = edits(was, { ...w, title: w.title.trim() || was.title })
-    const r = editWeek(week.id, words, start)
+    const r = editWeek(week.id, words, week.done ? undefined : start)
     if (typeof r === 'string') return setError(r)
     say({ text: 'Saved.', undo: r })
     close()
