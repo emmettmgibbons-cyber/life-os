@@ -1,28 +1,28 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { useOutbox } from './account'
 import { useAuth } from './auth'
 import { dayKey, today } from './format'
 import type { Entry, RoadType } from './outbox'
-import { addDays, bringForward, changed, finishWeek, keepWeek, LATER, MAX_FINDS, moveWeek, roadEnd, unkeepWeek, type Find, type NewWeek, type RoadPart, type Topic, type Week } from './road'
+import { addDays, bringForward, changed, finishWeek, keepWeek, LATER, MAX_FINDS, monthInfo, moveWeek, roadEnd, unkeepWeek, type Find, type NewWeek, type RoadPart, type Topic, type Week } from './road'
 import { asMine, compare, isBackup, settle, makeBackup, readBackup, restoreRows, roadFrom, rowsFromRoad, type Backup, type Compare } from './roadFile'
-import { dropTape, loadTape, saveTape, sendTapes, toBytes, toText, waitingTapes, type Recorded } from './tapes'
+import { withoutTapes } from './noTapes'
+import { loadTape, saveTape, sendTapes, toBytes, toText } from './tapes'
 
 const stamp = () => new Date().toISOString()
 
 function useStore(uid: string) {
   const { box, version } = useOutbox(`life-os:road:v1:${uid}`, 'road')
-  const road = useMemo(() => roadFrom(box.rows.values()), [box, version])
-  const [loose, setLoose] = useState(0)
+  const saved = useMemo(() => roadFrom(box.rows.values()), [box, version])
+  const road = useMemo(() => withoutTapes(saved), [saved])
   // changes from two devices can put two weeks on the same dates: the later one moves on
   useEffect(() => {
     if (box.home !== 'account' || box.waiting) return
-    const moved = changed(road.weeks, settle(road.weeks))
+    const moved = changed(saved.weeks, settle(saved.weeks))
     if (moved.length) box.put(...moved.map(({ id, ...data }): Entry => ({ id, type: 'week', at: stamp(), data })))
-  }, [box, road])
+  }, [box, saved])
 
-  const count = () => waitingTapes(uid).then(setLoose, () => {})
   useEffect(() => {
-    const send = () => sendTapes(uid).then(count)
+    const send = () => sendTapes(uid)
     send()
     const t = window.setInterval(send, 60_000)
     window.addEventListener('online', send)
@@ -50,6 +50,8 @@ function useStore(uid: string) {
       }
     }
     const weeks = (next: Week[]) => put(changed(now().weeks, next).map((w) => row('week', w)))
+    /** As saved, not as shown: what is left out on screen is never lost by saving something else. */
+    const pieces = (m: Topic) => monthInfo(now(), m.key).pieces
     const full = (to: string, not?: string) => to !== LATER && now().finds.filter((f) => f.to === to && f.id !== not).length >= MAX_FINDS
 
     return {
@@ -85,11 +87,11 @@ function useStore(uid: string) {
         }
         return put(rows.map((p) => row('part', p)))
       },
-      nameMonth: (m: Topic, title: string) => put([row('month', { id: m.id ?? crypto.randomUUID(), key: m.key, skill: m.skill, pieces: m.pieces, title })]),
+      nameMonth: (m: Topic, title: string) => put([row('month', { id: m.id ?? crypto.randomUUID(), key: m.key, skill: m.skill, pieces: pieces(m), title })]),
       /** Only ever adds weeks. */
       addWeeks(m: Topic, title: string, add: NewWeek[]) {
         const rows = add.map((w) => row('week', { ...w, id: crypto.randomUUID() }))
-        if (m.pencil && title) rows.push(row('month', { id: m.id ?? crypto.randomUUID(), key: m.key, skill: m.skill, pieces: m.pieces, title }))
+        if (m.pencil && title) rows.push(row('month', { id: m.id ?? crypto.randomUUID(), key: m.key, skill: m.skill, pieces: pieces(m), title }))
         return put(rows)
       },
       setCalling: (calling: boolean) => put([row('mode', { id: [...box.rows.values()].find((r) => r.type === 'mode')?.id ?? crypto.randomUUID(), calling })]),
@@ -105,20 +107,6 @@ function useStore(uid: string) {
         return put([row('find', { id: f.id ?? crypto.randomUUID(), text: f.text.trim(), to: f.to, on: f.on ?? stamp() }), ...(swap ? [row('find', { ...swap, to: LATER })] : [])])
       },
       dropFind: (id: string) => put([], [id]),
-
-      async addTape(r: Recorded, part: string) {
-        const id = crypto.randomUUID()
-        // the sound first: a tape with a name and no sound is worse than none
-        await saveTape(uid, id, r.bytes, r.mime)
-        const n = Math.max(0, ...now().tapes.map((t) => t.n)) + 1
-        put([row('tape', { id, n, part, on: today(), seconds: Math.round(r.seconds) })])
-        void sendTapes(uid).then(count)
-      },
-      async dropTape(id: string) {
-        await dropTape(uid, id)
-        put([], [id])
-      },
-      tape: (id: string) => loadTape(uid, id),
 
       /** Everything in one file. Says which tapes it could not get. */
       async backup(): Promise<{ file: Backup; lost: number[] }> {
@@ -167,14 +155,14 @@ function useStore(uid: string) {
             failed.push(Number(file.rows.find((r) => r.id === t.id)?.data.n ?? 0))
           }
         }
-        void sendTapes(uid).then(count)
+        void sendTapes(uid)
         return failed
       },
     }
   }, [box, uid])
 
   const backedUp = [...box.rows.values()].find((r) => r.type === 'backup')?.data.on as string | undefined
-  return { road, ...actions, home: box.home, noRoom: box.full, waiting: box.waiting, cantReach: box.failed, loose, lastBackup: backedUp && dayKey(backedUp), empty: !road.weeks.length && !road.parts.length, everything: () => [...box.rows.values()] }
+  return { road, ...actions, home: box.home, noRoom: box.full, waiting: box.waiting, cantReach: box.failed, lastBackup: backedUp && dayKey(backedUp), empty: !road.weeks.length && !road.parts.length, everything: () => [...box.rows.values()] }
 }
 
 export type RoadStore = ReturnType<typeof useStore>

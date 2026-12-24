@@ -3,7 +3,6 @@ import { cn } from '../lib/cn'
 import { KINDS, ORDER, type KindKey } from '../lib/pushback'
 
 export const ALL_KINDS: KindKey[] = [...ORDER, 'letgo']
-export const kindName = (k: KindKey | null) => (k ? KINDS[k].name : 'A new one')
 /** Sets the colour of everything inside to this kind's. */
 export const kindColor = (k: KindKey | null | undefined) => ({ '--k': `var(--k-${k ?? 'new'})` }) as CSSProperties
 /** Typed quotes the way the rest of the app shows them. */

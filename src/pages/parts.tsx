@@ -9,13 +9,13 @@ import { SIDES, type Side } from '../lib/book'
 export const AREA =
   'thin-scroll w-full resize-none rounded-[var(--radius-control)] border border-line bg-white/[0.03] px-3 py-2 text-[14px] leading-relaxed text-text outline-none transition-colors placeholder:text-muted hover:border-line-2 focus:border-white/25'
 export const GROW = { fieldSizing: 'content' } as CSSProperties
-export const ICON = 'grid size-8 shrink-0 place-items-center rounded-[8px] text-muted transition-colors hover:bg-white/[0.06] hover:text-text disabled:opacity-30 disabled:hover:bg-transparent'
+export const ICON = 'grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-[8px] text-muted transition-colors hover:bg-white/[0.06] hover:text-text disabled:opacity-30 disabled:hover:bg-transparent'
 /** Row buttons: always there on touch screens, on hover or focus elsewhere. */
 export const QUIET_ACTIONS = 'flex shrink-0 items-center pointer-fine:opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100'
 
 export function Back({ to, children }: { to: Route; children: ReactNode }) {
   return (
-    <a href={hrefFor(to)} className="-ml-1 inline-flex h-8 items-center gap-1 text-[13px] text-muted transition-colors hover:text-text-2">
+    <a href={hrefFor(to)} className="-ml-1 inline-flex h-11 items-center gap-1 justify-self-start text-[14px] text-text-2 transition-colors hover:text-text">
       <ChevronLeft aria-hidden size={14} strokeWidth={1.5} /> {children}
     </a>
   )
@@ -95,7 +95,7 @@ export function DeleteButton({ label, onDelete }: { label: string; onDelete: () 
     return () => window.clearTimeout(t)
   }, [sure])
   return sure ? (
-    <Button autoFocus size="sm" variant="danger" aria-label={`Confirm: delete ${label}`} onClick={onDelete} onBlur={() => setSure(false)}>
+    <Button autoFocus size="sm" variant="danger" className="pointer-coarse:h-11" aria-label={`Confirm: delete ${label}`} onClick={onDelete} onBlur={() => setSure(false)}>
       Delete?
     </Button>
   ) : (

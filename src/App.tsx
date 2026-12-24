@@ -1,39 +1,40 @@
-import { Check, LayoutDashboard, ListOrdered, NotebookPen, Phone, Plus, Signpost, WalletCards } from 'lucide-react'
+import { BookOpen, Check, GraduationCap, Phone, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { go, hrefFor, useHashRoute } from './hooks/useHashRoute'
 import { AuthProvider, useAuth } from './lib/auth'
 import { downloadCopy } from './lib/download'
-import { SIDES, type Side } from './lib/book'
-import { cn } from './lib/cn'
+import type { Side } from './lib/book'
+import { isBook } from './lib/books'
 import { LogProvider, useLog } from './lib/log'
 import type { Studio } from './lib/sales'
 import { RoadProvider, useRoad } from './lib/roadStore'
 import { BookProvider, useBook } from './lib/store'
 import { Calls } from './pages/Calls'
-import { Cards } from './pages/Cards'
+import { BookPage, Books } from './pages/Books'
+import { AllCards } from './pages/Cards'
 import { FrameworkPage } from './pages/FrameworkPage'
+import { FrameworkRead } from './pages/FrameworkRead'
 import { Frameworks } from './pages/Frameworks'
 import { Home } from './pages/Home'
+import { Learn } from './pages/Learn'
 import { MyRoad } from './pages/MyRoad'
 import { Login } from './pages/Login'
 import { NotePage } from './pages/NotePage'
 import { NotesPage } from './pages/NotesPage'
+import { PracticeCard } from './pages/PracticeCard'
 import { PushbackPage } from './pages/Pushback'
 import { QuickAdd, type Draft, type Kind, type Saved } from './pages/QuickAdd'
-import { Celebration, StreakChip, StreakPage } from './pages/Streak'
+import { Celebration, StreakPage } from './pages/Streak'
 import { Button, Menu, Nav, Quiet, Skeleton } from './ui'
 
 const LINKS = [
-  { id: 'home' as const, label: 'Overview', icon: LayoutDashboard },
-  { id: 'road' as const, label: 'My Road', icon: Signpost },
-  { id: 'frameworks' as const, label: 'Frameworks', icon: ListOrdered },
-  { id: 'cards' as const, label: 'Cards', icon: WalletCards },
+  { id: 'home' as const, label: 'Today', icon: Sun },
+  { id: 'learn' as const, label: 'Learn', icon: GraduationCap },
   { id: 'calls' as const, label: 'Calls', icon: Phone },
-  { id: 'notes' as const, label: 'Notes', icon: NotebookPen },
+  { id: 'books' as const, label: 'Books', icon: BookOpen },
 ]
-/** Add opens on the thing the page is about. */
-const KIND_FOR: Partial<Record<string, Kind>> = { calls: 'call', cards: 'card', framework: 'framework', frameworks: 'framework' }
-const PARENT = { framework: 'frameworks', note: 'notes' } as const
+/** Which tab each page belongs to. */
+const TAB: Partial<Record<string, string>> = { road: 'learn', cards: 'learn', frameworks: 'learn', framework: 'learn', notes: 'learn', note: 'learn', book: 'books', streak: 'home' }
 
 function Page({ add, log, onSaved }: { add: (k: Kind) => void; log: (s?: Studio) => void; onSaved: (s: Saved) => void }) {
   const route = useHashRoute()
@@ -41,10 +42,16 @@ function Page({ add, log, onSaved }: { add: (k: Kind) => void; log: (s?: Studio)
 
   // opening something from the other side turns the switch with it
   useEffect(() => {
-    const rows = route.page === 'framework' ? book.frameworks : route.page === 'note' ? book.notes : route.page === 'cards' ? book.cards : []
+    const rows = route.page === 'framework' ? book.frameworks : route.page === 'cards' ? book.cards : []
     const its = (rows as { id: string; side: Side | null }[]).find((r) => r.id === route.id)?.side
     if (its && its !== side) setSide(its)
   }, [hrefFor(route), status])
+
+  // a note about a book is read in its book
+  const inBook = route.page === 'note' && book.note_areas.find((a) => isBook(a) && a.id === book.notes.find((n) => n.id === route.id)?.area_id)
+  useEffect(() => {
+    if (inBook) location.replace(hrefFor({ page: 'book', id: inBook.id }))
+  }, [inBook])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -72,45 +79,31 @@ function Page({ add, log, onSaved }: { add: (k: Kind) => void; log: (s?: Studio)
     case 'framework': {
       if (route.id === 'pushback') return <PushbackPage />
       const f = book.frameworks.find((x) => x.id === route.id)
-      return f ? <FrameworkPage key={f.id} framework={f} /> : <Quiet title="That framework is not here">It may have been deleted.</Quiet>
+      return f ? route.area === 'edit' ? <FrameworkPage key={f.id} framework={f} /> : <FrameworkRead key={f.id} framework={f} /> : <Quiet title="That script is not here">It may have been deleted.</Quiet>
     }
     case 'cards':
-      return <Cards add={add} />
+      return route.id ? <AllCards add={add} /> : <PracticeCard onAdd={() => add('card')} />
     case 'calls':
-      return <Calls key={side} onSaved={onSaved} />
+      return <Calls key={side} view={route.id} onSaved={onSaved} />
     case 'road':
       return <MyRoad onSaved={onSaved} />
     case 'notes':
       return <NotesPage areaId={route.id} />
+    case 'books':
+      return <Books />
+    case 'book': {
+      const area = book.note_areas.find((a) => a.id === route.id && isBook(a))
+      return area ? <BookPage key={area.id} area={area} /> : <Quiet title="That book is not here">It may have been removed.</Quiet>
+    }
+    case 'learn':
+      return <Learn />
     case 'note':
-      return <NotePage key={route.id} id={route.id!} areaId={route.area} />
+      return inBook ? null : <NotePage key={route.id} id={route.id!} areaId={route.area} />
     case 'streak':
       return <StreakPage add={add} />
     default:
-      return <Home add={add} log={log} />
+      return <Home log={log} />
   }
-}
-
-/** Cold calls or closing meetings: changes everything below it. */
-function SideSwitch() {
-  const route = useHashRoute()
-  const { side, setSide } = useBook()
-  const pick = (s: Side) => {
-    setSide(s)
-    // what was open may not be on that side
-    if (route.page === 'framework' && route.id !== 'pushback') go({ page: 'frameworks' })
-    if (route.page === 'note') go({ page: 'notes' })
-    if (route.page === 'cards' && route.id) go({ page: 'cards' })
-  }
-  return (
-    <div role="group" aria-label="Cold calls or closing meetings" className="grid grid-cols-2 rounded-full bg-white/[0.06] p-1">
-      {SIDES.map((s) => (
-        <button key={s.value} type="button" aria-pressed={side === s.value} onClick={() => side !== s.value && pick(s.value)} className={cn('h-8 whitespace-nowrap rounded-full px-5 text-[14px] font-medium transition-colors', side !== s.value ? 'text-text-2 hover:text-text' : s.value === 'cold' ? 'bg-card-1 text-ink' : 'bg-card-2 text-ink')}>
-          {s.label}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 function Shell() {
@@ -136,21 +129,17 @@ function Shell() {
       <div aria-hidden className="backdrop" />
       <Nav
         links={LINKS}
-        active={route.page in PARENT ? PARENT[route.page as keyof typeof PARENT] : route.page}
+        active={TAB[route.page] ?? route.page}
         onNavigate={(page) => go({ page })}
-        middle={<SideSwitch />}
         menu={
           <div className="flex items-center gap-2">
             <span role="status" className="text-[12px] text-muted">
               {saving ? 'Saving…' : ''}
             </span>
-            {status === 'ready' && <StreakChip />}
-            <Button variant="primary" size="sm" disabled={status !== 'ready'} onClick={() => setAdding(KIND_FOR[route.page] ?? 'note')}>
-              <Plus aria-hidden size={13} strokeWidth={2} /> Add
-            </Button>
             <Menu
               header={email}
               items={[
+                { label: 'Your streak', onSelect: () => go({ page: 'streak' }) },
                 { label: 'Download my data', onSelect: () => downloadCopy(everything(), road.everything()).then(() => setCopyError(false), () => setCopyError(true)) },
                 { label: 'Sign out', onSelect: signOut },
               ]}
@@ -158,7 +147,7 @@ function Shell() {
           </div>
         }
       />
-      <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-28 pt-6 max-sm:pt-0">
+      <main className="mx-auto max-w-[calc(var(--page-max)+2*var(--page-x))] px-[var(--page-x)] pb-28 pt-5 max-sm:pt-1">
         {((error && status === 'ready') || copyError) && (
           <p role="alert" className="panel mb-6 !rounded-[14px] px-4 py-3 text-[13px] text-text-2">
             {copyError ? 'The download did not work. Check your connection and try again.' : error}
@@ -177,7 +166,7 @@ function Shell() {
         <Page add={setAdding} log={(s) => (setAbout(s), setAdding('call'))} onSaved={setSaved} />
       </main>
       {status === 'ready' && <Celebration />}
-      <div role="status" className={cn('pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4', route.page === 'road' ? 'bottom-[calc(68px+env(safe-area-inset-bottom))] sm:bottom-6' : 'top-[calc(var(--nav-h)+12px)]')}>
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 sm:bottom-6">
         {saved && (
           <p className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-full border border-line-2 bg-surface-3 py-2.5 pl-4 pr-5 text-[13px] text-text shadow-2xl">
             <Check aria-hidden size={15} className="shrink-0 text-pos" />

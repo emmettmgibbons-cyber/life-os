@@ -1,12 +1,11 @@
 /**
- * Voice tapes. Kept in this browser first and sent to the account after.
+ * Voice tapes from before. The app makes no new ones, but the old ones stay safe and go in every backup. Kept in this browser first and sent to the account after.
  * Saved as plain WAV, so they still play years from now on any phone or laptop.
  */
 import { check } from './account'
 import { Missing, Refused } from './outbox'
 import { supabase } from './supabase'
 
-export const MAX_SECONDS = 60
 const RATE = 16000
 const TABLE = 'road_tapes'
 /** `gone` is a tape deleted here that the account hasn't heard about yet. */
@@ -65,27 +64,6 @@ export function wav(samples: Float32Array, rate = RATE): ArrayBuffer {
   return out.buffer as ArrayBuffer
 }
 
-export type Recorded = { bytes: ArrayBuffer; mime: string; seconds: number; quiet: boolean }
-/** What the microphone gave, as a WAV. If this browser can't read its own recording, it is kept as it came. */
-export async function finish(blob: Blob, seconds: number): Promise<Recorded> {
-  const raw = await blob.arrayBuffer()
-  try {
-    const ctx = new AudioContext()
-    const full = await ctx.decodeAudioData(raw.slice(0)).finally(() => void ctx.close())
-    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(full.duration * RATE)), RATE)
-    const src = off.createBufferSource()
-    src.buffer = full
-    src.connect(off.destination)
-    src.start()
-    const s = (await off.startRendering()).getChannelData(0)
-    let peak = 0
-    for (const x of s) peak = Math.max(peak, Math.abs(x))
-    return { bytes: wav(s), mime: 'audio/wav', seconds: full.duration, quiet: peak < 0.01 }
-  } catch {
-    return { bytes: raw, mime: blob.type || 'audio/mp4', seconds, quiet: false }
-  }
-}
-
 /* ── saving, playing, deleting ── */
 export async function saveTape(uid: string, id: string, bytes: ArrayBuffer, mime: string) {
   try {
@@ -116,16 +94,6 @@ export async function loadTape(uid: string, id: string): Promise<{ bytes: ArrayB
     throw e
   }
 }
-export async function dropTape(uid: string, id: string) {
-  try {
-    await keep({ id, uid, mime: '', bytes: new ArrayBuffer(0), sent: false, gone: true })
-  } catch {
-    const { error, status } = await supabase.from(TABLE).delete().in('id', [id])
-    return check(error, status)
-  }
-  void sendTapes(uid)
-}
-
 let busy: Promise<void> | null = null
 /** Sends what the account doesn't have yet. Safe to call at any time. */
 export const sendTapes = (uid: string): Promise<void> => (busy ??= send(uid).finally(() => (busy = null)))
@@ -152,5 +120,3 @@ async function send(uid: string) {
     // offline, or no table yet: they stay here and go next time
   }
 }
-/** Tapes that are only in this browser. */
-export const waitingTapes = async (uid: string) => (await shelf<Kept[]>('readonly', (s) => s.getAll())).filter((t) => t.uid === uid && !t.sent && !t.gone).length

@@ -49,8 +49,6 @@ export function deckOf(book: Pick<Book, 'cards'>, lines: Map<string, Line>, side
   return [...out.values()].filter((e) => !e.call || e.call === side)
 }
 
-export const oddOnes = (lines: Map<string, Line>) => [...lines.values()].filter((l) => l.source === 'kit' && l.odd).map((l) => l.line)
-
 /** What to show after trying: your own words first, always. */
 export function answerFor(text: string, book: Pick<Book, 'cards'>, lines: Map<string, Line>, sales: Pick<Sales, 'price' | 'clients'>): { text: string; mine: boolean } | null {
   const l = lines.get(same(text))

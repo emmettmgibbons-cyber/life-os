@@ -6,11 +6,11 @@ import { cn } from '../lib/cn'
 export type NavLink<T extends string> = { id: T; label: string; icon: LucideIcon }
 
 /** Top bar on wide screens. On a phone the pages move to a bar at the bottom, within thumb's reach. */
-export function Nav<T extends string>({ links, active, onNavigate, middle, menu }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; middle?: ReactNode; menu?: ReactNode }) {
+export function Nav<T extends string>({ links, active, onNavigate, menu }: { links: NavLink<T>[]; active: string; onNavigate: (id: T) => void; menu?: ReactNode }) {
   return (
     <>
       <header className="glass-bar fixed inset-x-0 top-0 z-40 border-b border-line">
-        <div className="mx-auto grid h-[var(--nav-h)] max-w-[calc(var(--page-max)+2*var(--page-x))] grid-cols-[1fr_auto] content-center items-center gap-x-6 gap-y-2.5 px-[var(--page-x)] sm:grid-cols-[1fr_auto_1fr]">
+        <div className="mx-auto grid h-[var(--nav-h)] max-w-[calc(var(--page-max)+2*var(--page-x))] grid-cols-[1fr_auto] items-center gap-x-6 px-[var(--page-x)]">
           <button type="button" onClick={() => onNavigate(links[0].id)} className="flex items-center gap-2.5 justify-self-start text-[14px] font-medium text-text" aria-label="Life OS home">
             <span aria-hidden className="relative h-[18px] w-[20px]">
               <span className="absolute inset-x-0 top-0 h-3 rounded-[4px] bg-card-1" />
@@ -19,7 +19,6 @@ export function Nav<T extends string>({ links, active, onNavigate, middle, menu 
             </span>
             Life OS
           </button>
-          <div className="max-sm:order-last max-sm:col-span-2">{middle}</div>
           <div className="justify-self-end">{menu}</div>
         </div>
       </header>
@@ -44,7 +43,7 @@ export function Nav<T extends string>({ links, active, onNavigate, middle, menu 
       </div>
       <nav aria-label="Pages" className="glass-bar fixed inset-x-0 bottom-0 z-40 grid border-t border-line pb-[env(safe-area-inset-bottom)] sm:hidden" style={{ gridTemplateColumns: `repeat(${links.length}, 1fr)` }}>
         {links.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" aria-current={id === active ? 'page' : undefined} onClick={() => onNavigate(id)} className={cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px]', id === active ? 'text-text' : 'text-muted')}>
+          <button key={id} type="button" aria-current={id === active ? 'page' : undefined} onClick={() => onNavigate(id)} className={cn('flex h-14 flex-col items-center justify-center gap-1 text-[12px]', id === active ? 'text-text' : 'text-text-2')}>
             <Icon aria-hidden size={18} strokeWidth={1.6} />
             {label}
           </button>
@@ -81,7 +80,7 @@ export function Menu({ items, label = 'Menu', header }: { items: MenuItem[]; lab
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={cn('grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-white/[0.06] hover:text-text-2', open && 'bg-white/[0.06] text-text-2')}
+        className={cn('grid size-11 place-items-center rounded-full text-text-2 transition-colors hover:bg-white/[0.06] hover:text-text-2', open && 'bg-white/[0.06] text-text-2')}
       >
         <Ellipsis size={16} strokeWidth={1.5} />
       </button>
@@ -93,7 +92,7 @@ export function Menu({ items, label = 'Menu', header }: { items: MenuItem[]; lab
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="glass absolute right-0 top-10 w-52 origin-top-right !rounded-[14px] !bg-[rgb(22_22_24/0.86)] p-1.5"
+            className="glass absolute right-0 top-11 w-52 origin-top-right !rounded-[14px] !bg-[rgb(22_22_24/0.86)] p-1.5"
           >
             {header && <div className="border-b border-line px-2.5 pb-2 pt-1.5 text-[12px] text-muted">{header}</div>}
             {items.map((it) => (
@@ -105,7 +104,7 @@ export function Menu({ items, label = 'Menu', header }: { items: MenuItem[]; lab
                   setOpen(false)
                   it.onSelect()
                 }}
-                className="flex h-8 w-full items-center justify-between rounded-[8px] px-2.5 text-left text-[13px] text-text-2 transition-colors hover:bg-white/[0.06] hover:text-text"
+                className="flex h-8 w-full pointer-coarse:h-11 items-center justify-between rounded-[8px] px-2.5 text-left text-[13px] text-text-2 transition-colors hover:bg-white/[0.06] hover:text-text"
               >
                 {it.label}
                 {it.hint && <span className="text-[11px] text-muted">{it.hint}</span>}

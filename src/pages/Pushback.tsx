@@ -72,7 +72,7 @@ export function PushbackPage() {
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3">
       <header>
-        <Back to={{ page: 'frameworks' }}>All frameworks</Back>
+        <Back to={{ page: 'frameworks' }}>Scripts</Back>
         <h1 className="mt-1 text-[28px] leading-tight tracking-[-0.025em] text-text">When they push back</h1>
       </header>
       <ol className="grid gap-3 rounded-[22px] bg-paper p-5 text-ink max-sm:gap-2 max-sm:px-4 max-sm:py-3.5 sm:grid-cols-3">

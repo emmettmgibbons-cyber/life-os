@@ -7,7 +7,6 @@ import { Voice } from '../../ui'
 import { DeleteButton, Editable } from '../parts'
 import { DARK, day, Head, longMonth, Paper, shortMonth, skillName, type Say } from './bits'
 import { PartForm } from './forms'
-import { Tapes } from './Tapes'
 
 export function YearView({ today, open }: { today: string; open: (key: string) => void }) {
   const { road } = useRoad()
@@ -74,7 +73,6 @@ export function RoadView({ today, say }: { today: string; say: Say }) {
         </ol>
       </div>
       <div className="grid gap-5">
-        <Tapes today={today} say={say} />
         <Lines />
       </div>
     </div>

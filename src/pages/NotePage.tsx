@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { go } from '../hooks/useHashRoute'
 import { bySort, MAX, type Note } from '../lib/book'
+import { plainAreas } from '../lib/books'
 import { useBook } from '../lib/store'
 import { Button, Select, Voice } from '../ui'
-import { Back, DeleteButton, GROW, SidePick } from './parts'
+import { Back, DeleteButton, GROW } from './parts'
 
 type Draft = Pick<Note, 'title' | 'body' | 'area_id' | 'side'>
 const same = (a: Draft, b: Draft) => a.title === b.title && a.body === b.body && a.area_id === b.area_id && a.side === b.side
@@ -11,8 +12,8 @@ type State = 'saved' | 'saving' | 'failed'
 
 /** A page to write on. Saves by itself a moment after you stop typing. A new note is created with its first words. */
 export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
-  const { book, side, setSide, add, patch, remove } = useBook()
-  const areas = bySort(book.note_areas)
+  const { book, side, add, patch, remove } = useBook()
+  const areas = plainAreas(bySort(book.note_areas))
   const found = book.notes.find((n) => n.id === id)
   const start: Draft = found ?? { title: '', body: '', area_id: areas.some((a) => a.id === areaId) ? areaId! : null, side }
   const [draft, setDraft] = useState<Draft>({ title: start.title, body: start.body, area_id: start.area_id, side: start.side })
@@ -134,14 +135,6 @@ export function NotePage({ id, areaId }: { id: string; areaId?: string }) {
             ))}
           </Select>
         </div>
-        <SidePick
-          label="this note"
-          value={draft.side}
-          onChange={(s) => {
-            setDraft({ ...draft, side: s })
-            if (s) setSide(s)
-          }}
-        />
         <span className="ml-auto" />
         <DeleteButton
           label="this note"

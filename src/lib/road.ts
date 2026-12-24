@@ -210,12 +210,12 @@ MY FINDS:
 ${list(finds, '- None yet.')}
 
 RIGHT NOW I'M ${r.calling ? 'MAKING REAL CALLS' : 'ONLY PRACTICING, NO REAL CALLS'}.
-${ends.length ? `\n"${ends[0].name}" ends ${ends[0].end}. In that last week, have me record my opener again as a new tape, just me talking alone, and score all six skills.\n` : ''}
+${ends.length ? `\n"${ends[0].name}" ends ${ends[0].end}. In that last week, have me score all six skills.\n` : ''}
 RULES
 - Short, plain sentences. Talk like a person.
 - Build on what I wrote. Go easier on what I've got and harder on what I haven't.
 - "why" is only for a real study or number you are sure of. If you're not sure, use null.
-- Never have me record a call. Only me, talking alone.
+- Practice is only ever out loud, by myself or with someone.
 
 ANSWER WITH ONLY THIS, filled in, as one block I can copy. Use exactly these start dates.
 "skill" is one of: ${r.skills.map((s) => s.id).join(', ')}

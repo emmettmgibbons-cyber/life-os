@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 
-const PAGES = ['home', 'frameworks', 'framework', 'cards', 'calls', 'road', 'notes', 'note', 'streak'] as const
-/** `id` is the framework or note; on the notes page it is the area, on My Road which view. `area` files a new note. */
+const PAGES = ['home', 'learn', 'frameworks', 'framework', 'cards', 'calls', 'road', 'notes', 'note', 'books', 'book', 'streak'] as const
+/** `id` is the framework or note; on the notes page it is the area, on Calls, Cards and My Road which view. `area` files a new note, or opens a script to change it. */
 export type Route = { page: (typeof PAGES)[number]; id?: string; area?: string }
 
 function parse(): Route {
   const [page, id, area] = window.location.hash.replace(/^#\/?/, '').split('/')
   const known = PAGES.find((p) => p === page)
-  if (!known || ((known === 'framework' || known === 'note') && !id)) return { page: 'home' }
+  if (!known || ((known === 'framework' || known === 'note' || known === 'book') && !id)) return { page: 'home' }
   return { page: known, id: id || undefined, area: area || undefined }
 }
 

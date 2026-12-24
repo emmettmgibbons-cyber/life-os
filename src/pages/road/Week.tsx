@@ -1,15 +1,17 @@
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { go } from '../../hooks/useHashRoute'
 import { cn } from '../../lib/cn'
 import { startDrill } from '../../lib/drill'
-import { addDays, canUnkeep, cardsFor, currentWeek, inOrder, lastDay, monthInfo, monthKeys, monthOf, mondayOf, partFor, planTarget, type Week } from '../../lib/road'
+import { addDays, canUnkeep, cardsFor, currentWeek, inOrder, lastDay, monthInfo, monthKeys, monthOf, mondayOf, planTarget, type Week } from '../../lib/road'
 import { useRoad } from '../../lib/roadStore'
 import { useBook } from '../../lib/store'
 import { sendAfterVoice } from '../../lib/voice'
 import { Voice } from '../../ui'
+import { rememberLesson } from '../../lib/lesson'
 import { Editable, ICON } from '../parts'
-import { DARK, day, LINK, longMonth, Paper, PAPER_FIELD, QUIET_LINK, skillName, type Say } from './bits'
+import { Reveal } from '../Pushback'
+import { DARK, day, LINK, longMonth, Paper, PAPER_FIELD, skillName, type Say } from './bits'
 import { Plan } from './Plan'
 import { WeekForm } from './forms'
 
@@ -39,7 +41,7 @@ function Line({ week, say }: { week: Week; say: Say }) {
     const undo = again ? rewrite(week, text) : finish(week.id, text)
     drafts.delete(week.id)
     setAgain(false)
-    say({ text: 'Saved. It’s with your other lines under Road.', undo })
+    say({ text: 'Saved. It’s with your other lines, under the whole road.', undo })
   }
   return (
     <form ref={form} onSubmit={send} className="mt-6 flex flex-col">
@@ -58,9 +60,6 @@ function Line({ week, say }: { week: Week; say: Say }) {
 
 function WeekCard({ week, now, today, say, edit, close }: { week: Week; now: boolean; today: string; say: Say; edit: () => void; close: () => void }) {
   const { road, keep, unkeep, bring, setCalling } = useRoad()
-  const part = partFor(road.parts, today)
-  // Tape 1 as soon as you like, then one in the last week of each part
-  const tapeDue = now && (!road.tapes.length || (part && part.end <= addDays(mondayOf(today), 6) && !road.tapes.some((t) => t.n > 1 && t.on >= mondayOf(part.end))))
   const { setSide } = useBook()
   const cards = cardsFor(week)
   const current = currentWeek(road.weeks, today)
@@ -69,7 +68,6 @@ function WeekCard({ week, now, today, say, edit, close }: { week: Week; now: boo
   const canWrite = now || week.done || week.start < mondayOf(today)
   const twoWays = week.use !== week.practice
   const boxes = [
-    ['Practice it', week.drill],
     ['Use it', road.calling ? week.use : week.practice],
     ['You’ve got it when', week.got_it],
   ]
@@ -80,49 +78,47 @@ function WeekCard({ week, now, today, say, edit, close }: { week: Week; now: boo
   }
   return (
     <Paper label={now ? 'This week' : week.title}>
-      <button type="button" onClick={edit} aria-label="Change this week" className="absolute right-3 top-3 grid size-11 place-items-center rounded-full text-ink/70 hover:bg-ink/5 hover:text-ink">
-        <Pencil aria-hidden size={16} strokeWidth={1.7} />
-      </button>
-      <p className="pr-12 text-[13px] text-ink/70">
-        {now ? 'This week' : 'Week of'}, {day(week.start)} to {day(lastDay(week))}. {skillName(road, week.skill)}
+      <p className="text-[13px] text-ink/70">
+        {now ? 'This week' : 'Week of'}, {day(week.start)} to {day(lastDay(week))}
       </p>
-      <h1 className="mt-1.5 text-balance break-words pr-8 text-[32px] leading-[1.1]">{week.title}</h1>
-      <p className="mt-3 max-w-[52ch] text-[17px] leading-snug">{week.learn}</p>
-      <dl className="mt-5 grid gap-2">
-        {boxes.map(([k, v]) => (
-          <div key={k} className="rounded-[14px] bg-[#f0e6d3] px-4 py-3 text-[15px] leading-snug">
-            <dt className="font-semibold">{k}</dt>
-            <dd className="mt-1 whitespace-pre-wrap break-words">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {week.why && <p className="mt-4 text-[14px] leading-snug text-ink/75">{week.why}</p>}
-      {week.book && <p className="mt-3 text-[14px] text-ink/75">In your short book: {week.book}</p>}
-      <div className="flex flex-wrap gap-x-5">
-        {tapeDue && (
-          <button type="button" className={LINK} onClick={() => go({ page: 'road', id: 'road', area: 'tapes' })}>
-            {road.tapes.length ? 'Record this part’s tape' : 'Record Tape 1'}
+      <h1 className="mt-1.5 text-balance break-words text-[30px] leading-[1.1]">{week.title}</h1>
+      <p className="mt-3 max-w-[52ch] whitespace-pre-wrap break-words text-[17px] leading-snug">{week.drill || week.learn}</p>
+      <Reveal paper label="More about this" className="mt-1">
+        {week.drill && week.learn && <p className="mt-1 text-[16px] leading-snug">{week.learn}</p>}
+        <dl className="mt-3 grid gap-2">
+          {boxes.filter(([, v]) => v).map(([k, v]) => (
+            <div key={k} className="rounded-[14px] bg-[#f0e6d3] px-4 py-3 text-[15px] leading-snug">
+              <dt className="font-semibold">{k}</dt>
+              <dd className="mt-1 whitespace-pre-wrap break-words">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {week.why && <p className="mt-4 text-[14px] leading-snug text-ink/75">{week.why}</p>}
+        {week.book && <p className="mt-3 text-[14px] text-ink/75">In your short book: {week.book}</p>}
+        <div className="flex flex-wrap gap-x-5">
+          {cards && (
+            <button
+              type="button"
+              className={LINK}
+              onClick={() => {
+                setSide(cards.side)
+                startDrill(cards.side, cards)
+                go({ page: 'cards' })
+              }}
+            >
+              Open the cards for this
+            </button>
+          )}
+          {twoWays && (
+            <button type="button" className={LINK} onClick={() => setCalling(!road.calling)}>
+              {road.calling ? 'I’m only practicing right now' : 'I’m making real calls now'}
+            </button>
+          )}
+          <button type="button" className={LINK} onClick={edit}>
+            Change this week
           </button>
-        )}
-        {cards && (
-          <button
-            type="button"
-            className={LINK}
-            onClick={() => {
-              setSide(cards.side)
-              startDrill(cards.side, cards)
-              go({ page: 'cards' })
-            }}
-          >
-            Open the cards for this
-          </button>
-        )}
-        {twoWays && (
-          <button type="button" className={LINK} onClick={() => setCalling(!road.calling)}>
-            {road.calling ? 'I’m only practicing right now' : 'I’m making real calls now'}
-          </button>
-        )}
-      </div>
+        </div>
+      </Reveal>
       {ahead && (
         <button type="button" onClick={bringIt} className={cn(canWrite ? 'mt-4 h-12 w-full rounded-full border border-ink/25 px-5 text-[15px] font-medium hover:bg-ink/5' : cn(DARK, 'mt-5 w-full'))}>
           {current?.done ? 'Do it next' : 'Do it this week'}
@@ -162,7 +158,7 @@ function NoWeek({ today, plan, open }: { today: string; plan: () => void; open: 
     return (
       <Paper label="This week">
         <h1 className="text-[32px] leading-[1.1]">You got to the end of the road.</h1>
-        <p className="mt-3 text-[17px] leading-snug">Every line and tape is still here, under Road.</p>
+        <p className="mt-3 text-[17px] leading-snug">Every line is still here, under the whole road.</p>
       </Paper>
     )
   return (
@@ -271,9 +267,13 @@ export function WeekView({ today, month: asked, setAsked, say }: { today: string
     if (mode !== 'see') top.current?.scrollIntoView({ block: 'start' })
   }, [mode])
   const target = planTarget(road, today)
+  // Today has said its piece once you have been here
+  useEffect(() => {
+    if (now) rememberLesson(now.id, today)
+  }, [now?.id, today])
 
   return (
-    <div ref={top} className="grid scroll-mt-[calc(var(--nav-h)+16px)] grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+    <div ref={top} className="grid scroll-mt-[calc(var(--nav-h)+16px)] grid-cols-[minmax(0,1fr)] gap-5">
       {mode === 'plan' && target ? (
         <Plan target={target} today={today} say={say} close={() => setMode('see')} saved={() => (setMode('see'), setAsked(target.month.key))} />
       ) : mode === 'edit' && week ? (
@@ -283,14 +283,9 @@ export function WeekView({ today, month: asked, setAsked, say }: { today: string
       ) : (
         <NoWeek today={today} plan={() => setMode('plan')} open={show} />
       )}
-      <div className="grid gap-5 lg:pt-3">
+      {asked && (
         <MonthPanel month={month} setMonth={setAsked} open={week?.id} today={today} pick={show} plan={() => setMode('plan')} />
-        <div className="px-1">
-          <button type="button" onClick={() => go({ page: 'road', id: 'road', area: 'lines' })} className={QUIET_LINK}>
-            Look back at your lines
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

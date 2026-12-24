@@ -7,7 +7,8 @@ import { useBook } from '../lib/store'
 import { Button, Field, Input, Select } from '../ui'
 import { CoachReview } from './Coach'
 import { LogCall } from './LogCall'
-import { Block, DeleteButton } from './parts'
+import { Column, Row, Rows, SideSwitch, Title } from './bare'
+import { Back, Block, DeleteButton } from './parts'
 import { Reveal } from './Pushback'
 import type { Saved } from './QuickAdd'
 
@@ -227,7 +228,7 @@ function Settings() {
   )
 }
 
-export function Calls({ onSaved }: { onSaved: (s: Saved) => void }) {
+export function Calls({ view, onSaved }: { view?: string; onSaved: (s: Saved) => void }) {
   const { side } = useBook()
   const { calls, studios, sales, dropCall, saveStudio } = useLog()
   const [all, setAll] = useState(false)
@@ -242,18 +243,14 @@ export function Calls({ onSaved }: { onSaved: (s: Saved) => void }) {
   const mine = [...calls].reverse().filter((c) => (c.kind === 'closing') === (side === 'closing'))
   const steps = rates(count(calls)).filter((r) => (r.key === 'close') === (side === 'closing'))
 
-  return (
-    <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-[26px] leading-tight text-text">{side === 'cold' ? 'Calls' : 'Closing meetings'}</h1>
-        <p className="mt-1 text-[14px] text-text-2">{side === 'closing' ? 'Log it right after, while you still have their exact words.' : open ? 'One tap if nobody picks up. If an owner pushes back, write what they said.' : `Real calls ${dayKey(now) < DEFAULTS.outreachStarts ? `start ${dayLabel(DEFAULTS.outreachStarts, { month: 'long', day: 'numeric' })}` : 'start when you’re cleared, in Settings below'}. Nothing is due before then.`}</p>
-      </header>
-      <section aria-label="Log a call" className="panel p-5">
-        <LogCall onSaved={(text, undo) => onSaved({ text, undo })} />
-      </section>
-      {open && side === 'cold' && <Marks calls={calls} />}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">
-        <Block title="Studios you’re talking to">
+  if (view === 'people')
+    return (
+      <Column>
+        <div className="grid gap-1">
+          <Back to={{ page: 'calls' }}>Calls</Back>
+          <Title>People to call back</Title>
+        </div>
+        <Block title="Studios">
           {live.length ? (
             <ul className="-my-2">
               {live.map((s) => (
@@ -278,21 +275,16 @@ export function Calls({ onSaved }: { onSaved: (s: Saved) => void }) {
             </Reveal>
           )}
         </Block>
-        <Block title="Where calls stop">
-          <dl>
-            {steps.map((r) => (
-              <div key={r.key} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 last:border-0">
-                <dt className="text-[14px] text-text-2">{r.name[0].toUpperCase() + r.name.slice(1)}</dt>
-                <dd className={cn('text-[14px]', r.of ? 'text-text' : 'text-muted')}>{r.text}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-[13px] leading-relaxed text-text-2">{side === 'closing' ? 'A yes counts once it’s signed.' : t.level === 'too early' ? `You’ve talked to ${t.owners} ${t.owners === 1 ? 'owner' : 'owners'}. Give it ${t.need} more before you trust these. That number is a guess, not science.` : t.level === 'possible' ? 'Enough to see a pattern, not enough to be sure.' : 'Enough calls to trust these.'}</p>
-        </Block>
-        <CoachReview />
-        <Trying />
-        <Settings />
-      </div>
+      </Column>
+    )
+  if (view === 'more')
+    return (
+      <Column>
+        <div className="grid gap-1">
+          <Back to={{ page: 'calls' }}>Calls</Back>
+          <Title>Past calls and settings</Title>
+        </div>
+        <SideSwitch />
       <Block title="Past calls">
         {mine.length ? (
           <>
@@ -316,9 +308,41 @@ export function Calls({ onSaved }: { onSaved: (s: Saved) => void }) {
             )}
           </>
         ) : (
-          <p className="text-[14px] text-text-2">Nothing yet. Log one above, even if nobody picked up.</p>
+          <p className="text-[14px] text-text-2">Nothing yet. Log one on the Calls page, even if nobody picked up.</p>
         )}
       </Block>
-    </div>
+        {open && side === 'cold' && <Marks calls={calls} />}
+        <Block title="Where calls stop">
+          <dl>
+            {steps.map((r) => (
+              <div key={r.key} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 last:border-0">
+                <dt className="text-[14px] text-text-2">{r.name[0].toUpperCase() + r.name.slice(1)}</dt>
+                <dd className={cn('text-[14px]', r.of ? 'text-text' : 'text-muted')}>{r.text}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[13px] leading-relaxed text-text-2">{side === 'closing' ? 'A yes counts once it’s signed.' : t.level === 'too early' ? `You’ve talked to ${t.owners} ${t.owners === 1 ? 'owner' : 'owners'}. Give it ${t.need} more before you trust these. That number is a guess, not science.` : t.level === 'possible' ? 'Enough to see a pattern, not enough to be sure.' : 'Enough calls to trust these.'}</p>
+        </Block>
+        <CoachReview />
+        <Trying />
+        <Settings />
+      </Column>
+    )
+  return (
+    <Column>
+      <SideSwitch />
+      <section aria-label="Log a call" className="grid gap-5">
+        <Title>What happened?</Title>
+        <LogCall onSaved={(text, undo) => onSaved({ text, undo })} />
+      </section>
+      <Rows label="More">
+        <Row to={{ page: 'calls', id: 'people' }} side={live.length || undefined}>
+          People to call back
+        </Row>
+        <Row to={{ page: 'frameworks' }}>What do I say?</Row>
+        <Row to={{ page: 'calls', id: 'more' }}>Past calls and settings</Row>
+      </Rows>
+      {!open && side === 'cold' && <p className="text-[14px] text-text-2">Real calls {dayKey(now) < DEFAULTS.outreachStarts ? `start ${dayLabel(DEFAULTS.outreachStarts, { month: 'long', day: 'numeric' })}` : 'start when you say you’re cleared, in settings'}. Nothing is due before then.</p>}
+    </Column>
   )
 }
