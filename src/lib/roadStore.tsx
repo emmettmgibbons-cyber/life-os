@@ -3,8 +3,8 @@ import { useOutbox } from './account'
 import { useAuth } from './auth'
 import { dayKey, today } from './format'
 import type { Entry, RoadType } from './outbox'
-import { addDays, bringForward, changed, finishWeek, keepWeek, LATER, MAX_FINDS, moveWeek, unkeepWeek, type Find, type NewWeek, type RoadPart, type Topic, type Week } from './road'
-import { compare, isBackup, makeBackup, readBackup, restoreRows, roadFrom, rowsFromRoad, type Backup, type Compare } from './roadFile'
+import { addDays, bringForward, changed, finishWeek, keepWeek, LATER, MAX_FINDS, moveWeek, roadEnd, unkeepWeek, type Find, type NewWeek, type RoadPart, type Topic, type Week } from './road'
+import { compare, isBackup, settle, makeBackup, readBackup, restoreRows, roadFrom, rowsFromRoad, type Backup, type Compare } from './roadFile'
 import { dropTape, loadTape, saveTape, sendTapes, toBytes, toText, waitingTapes, type Recorded } from './tapes'
 
 const stamp = () => new Date().toISOString()
@@ -13,6 +13,12 @@ function useStore(uid: string) {
   const { box, version } = useOutbox(`life-os:road:v1:${uid}`, 'road')
   const road = useMemo(() => roadFrom(box.rows.values()), [box, version])
   const [loose, setLoose] = useState(0)
+  // changes from two devices can put two weeks on the same dates: the later one moves on
+  useEffect(() => {
+    if (box.home !== 'account' || box.waiting) return
+    const moved = changed(road.weeks, settle(road.weeks))
+    if (moved.length) box.put(...moved.map(({ id, ...data }): Entry => ({ id, type: 'week', at: stamp(), data })))
+  }, [box, road])
 
   const count = () => waitingTapes(uid).then(setLoose, () => {})
   useEffect(() => {
@@ -36,7 +42,8 @@ function useStore(uid: string) {
       if (rows.length) box.put(...rows)
       if (gone.length) box.del(...gone)
       return () => {
-        const back = before.flatMap((r) => (r ? [{ ...r, at: stamp() }] : []))
+        // the account keeps a finished line unless it is told plainly to let go of it
+        const back = before.flatMap((r) => (r ? [{ ...r, at: stamp(), data: r.type === 'week' && !r.data.done && box.rows.get(r.id)?.data.done ? { ...r.data, done: null } : r.data }] : []))
         const fresh = ids.filter((_, i) => !before[i])
         if (back.length) box.put(...back)
         if (fresh.length) box.del(...fresh)
@@ -55,7 +62,7 @@ function useStore(uid: string) {
       /** Changes what a week says, and its date if there is room. A string is why not. */
       editWeek(id: string, change: Partial<Week>, day?: string): (() => void) | string {
         const next = now().weeks.map((w) => (w.id === id ? { ...w, ...change } : w))
-        const moved = day ? moveWeek(next, id, day, today()) : next
+        const moved = day ? moveWeek(next, id, day, today(), roadEnd(now().parts)) : next
         return typeof moved === 'string' ? moved : weeks(moved)
       },
       /** When a part ends on a new day, the one after it starts the day after. Same the other way. */
@@ -146,20 +153,26 @@ function useStore(uid: string) {
       },
       loadRoad: (add: Entry[]) => put(add.filter((r) => !box.rows.has(r.id))),
       async restore(file: Backup, useFile: boolean) {
-        for (const t of file.tapes) {
-          const here = await loadTape(uid, t.id).catch(() => null)
-          if (!here) await saveTape(uid, t.id, toBytes(t.data), t.mime)
-        }
+        // the words first, so a tape that won't fit can't hold them up
         const rows = restoreRows(box.rows, file.rows, useFile, stamp())
-        const undo = put(rows)
+        if (rows.length) box.put(...rows)
+        const failed: number[] = []
+        for (const t of file.tapes) {
+          try {
+            const here = await loadTape(uid, t.id).catch(() => null)
+            if (!here) await saveTape(uid, t.id, toBytes(t.data), t.mime)
+          } catch {
+            failed.push(Number(file.rows.find((r) => r.id === t.id)?.data.n ?? 0))
+          }
+        }
         void sendTapes(uid).then(count)
-        return undo
+        return failed
       },
     }
   }, [box, uid])
 
   const backedUp = [...box.rows.values()].find((r) => r.type === 'backup')?.data.on as string | undefined
-  return { road, ...actions, home: box.home, noRoom: box.full, loose, lastBackup: backedUp && dayKey(backedUp), empty: !road.weeks.length && !road.parts.length, everything: () => [...box.rows.values()] }
+  return { road, ...actions, home: box.home, noRoom: box.full, waiting: box.waiting, cantReach: box.failed, loose, lastBackup: backedUp && dayKey(backedUp), empty: !road.weeks.length && !road.parts.length, everything: () => [...box.rows.values()] }
 }
 
 export type RoadStore = ReturnType<typeof useStore>

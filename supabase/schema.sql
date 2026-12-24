@@ -328,6 +328,11 @@ create table if not exists public.road_tapes (
 create or replace function public.road_keep_newest() returns trigger language plpgsql set search_path = '' as $$
 begin
   if new.at < old.at then return null; end if;
+  -- a finished week keeps its line, even if another device moves that week without knowing.
+  -- Only an undo takes it away: that says done is null, instead of leaving it out.
+  if new.type = 'week' and old.data -> 'done' <> 'null'::jsonb and not new.data ? 'done' then
+    new.data := new.data || jsonb_build_object('done', old.data -> 'done');
+  end if;
   return new;
 end $$;
 drop trigger if exists road_keep_newest on public.road;

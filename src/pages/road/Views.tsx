@@ -1,7 +1,7 @@
 import { Pencil } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { cn } from '../../lib/cn'
-import { currentWeek, inOrder, LATER, monthInfo, monthKeys, monthOf, partFor, type Find } from '../../lib/road'
+import { inOrder, LATER, monthInfo, monthKeys, monthOf, partFor, type Find } from '../../lib/road'
 import { useRoad } from '../../lib/roadStore'
 import { Voice } from '../../ui'
 import { DeleteButton, Editable } from '../parts'
@@ -12,7 +12,7 @@ import { Tapes } from './Tapes'
 export function YearView({ today, open }: { today: string; open: (key: string) => void }) {
   const { road } = useRoad()
   const keys = monthKeys(road)
-  const now = currentWeek(road.weeks, today)?.month ?? monthOf(today)
+  const now = [monthOf(today), keys[0] ?? ''].sort().at(-1)!
   const from = keys.includes(now) ? keys.indexOf(now) : Math.max(0, keys.findIndex((k) => k >= now))
   const next = now > (keys.at(-1) ?? '') ? [] : keys.slice(from, from + 12)
   return (

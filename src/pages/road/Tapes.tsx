@@ -74,7 +74,7 @@ const WHY: Record<string, string> = {
   NotReadableError: 'Another app is using the microphone. Close it and try again.',
 }
 
-function Recorder({ n, part, close, say }: { n: number; part: string; close: () => void; say: Say }) {
+function Recorder({ n, part, close, saved, say }: { n: number; part: string; close: () => void; saved: () => void; say: Say }) {
   const { addTape } = useRoad()
   const [state, setState] = useState<'ready' | 'starting' | 'on' | 'working' | 'done'>('ready')
   const [secs, setSecs] = useState(0)
@@ -170,6 +170,7 @@ function Recorder({ n, part, close, say }: { n: number; part: string; close: () 
                 setSaving(true)
                 try {
                   await addTape(tape, part)
+                  saved()
                   say({ text: `Tape ${n} is saved.` })
                   close()
                 } catch {
@@ -243,7 +244,7 @@ export function Tapes({ today, say }: { today: string; say: Say }) {
         </div>
       )}
       {recording ? (
-        <Recorder n={n} part={partFor(road.parts, today)?.key ?? ''} say={say} close={() => setRecording(false)} />
+        <Recorder n={n} part={partFor(road.parts, today)?.key ?? ''} say={say} close={() => setRecording(false)} saved={() => setPick(null)} />
       ) : (
         <Button variant={first ? 'quiet' : 'primary'} onClick={() => setRecording(true)} className="mt-4 h-11 w-full !rounded-full !text-[14px]">
           Record Tape {n}

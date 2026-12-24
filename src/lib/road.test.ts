@@ -59,6 +59,11 @@ test('dates changed by hand never land two weeks on one spot', () => {
   expect(moveWeek(five(), 'w2', '2026-12-01', '2027-01-05')).toMatch(/later/)
   expect(moveWeek(five().map((w) => (w.id === 'w0' ? { ...w, done: { line: '', on: '' } } : w)), 'w2', '2027-01-04', '2027-01-05')).toMatch(/already/)
 })
+test('coming forward with a kept week leaves no hole', () => {
+  const s = bringForward(bringForward(keepWeek(five(), 'w1'), 'w0', '2027-01-12'), 'w1', '2027-01-12')
+  const at_ = [...s].map((w) => w.start).sort()
+  expect(at_).toEqual([0, 1, 2, 3, 4].map((n) => addDays('2027-01-11', 7 * n)))
+})
 test('five hundred random taps never lose, double up or overlap a week', () => {
   let seed = 7
   const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n
@@ -102,6 +107,20 @@ describe('planning', () => {
     expect(partFor(road().parts, '2031-09-01')!.key).toBe('p2')
     expect(monthKeys(road()).at(-1)).toBe('2031-06')
     expect(monthInfo(road(), '2029-02')).toMatchObject({ title: 'Part p2', pencil: true, pieces: ['one', 'two'] })
+  })
+  test('an empty week in the middle can still be planned', () => {
+    const hole = [...five(), wk(7, { month: '2027-02' })]
+    expect(planTarget(road({ weeks: hole }), '2027-02-10')).toMatchObject({ month: { key: '2027-02' }, slots: ['2027-02-08', '2027-02-15'] })
+    const far = [...five().slice(0, 4), wk(4, { start: '2030-06-03' })]
+    expect(planTarget(road({ weeks: far }), '2027-02-10')!.slots[0]).toBe('2027-02-08')
+    expect(moveWeek(five(), 'w4', '2072-01-04', '2027-01-05', '2031-06-15')).toMatch(/after the road/)
+  })
+  test('keeping weeks never skips a written topic', () => {
+    let ws = five()
+    for (let i = 0; i < 9; i++) ws = keepWeek(ws, 'w0')
+    const t = planTarget(road({ weeks: ws }), '2027-04-15')!
+    expect(t).toMatchObject({ month: { key: '2027-03', title: 'Mar' } })
+    expect(t.slots[0]).toBe('2027-04-12')
   })
   const t = planTarget(road(), '2027-02-03')!
   const w = (start: string, x = {}) => ({ start, skill: 'b', title: 'T', learn: 'L', drill: 'D', use: 'U', practice: 'P', got_it: 'G', book: null, why: null, ...x })

@@ -45,9 +45,12 @@ function useLoad(say: Say) {
   const bring = async (useFile: boolean) => {
     setBusy(true)
     try {
-      await restore(found!.file, useFile)
-      setFound(null)
-      say({ text: 'Your backup is loaded.' })
+      const failed = await restore(found!.file, useFile)
+      if (failed.length) setError(`Everything you wrote is back, but the sound of Tape ${failed.join(' and ')} didn’t fit in this browser. Free up some space, or connect to the internet, and load it again.`)
+      else {
+        setFound(null)
+        say({ text: 'Your backup is loaded.' })
+      }
     } catch {
       setError('Part of it didn’t load. This browser may be out of room. Nothing you had is gone. Try again.')
     }
@@ -100,10 +103,17 @@ function useLoad(say: Say) {
 
 /** Where all this is kept, in plain words, and the one button that puts it in a file. */
 function Keep({ today, load }: { today: string; load: ReturnType<typeof useLoad> }) {
-  const { home, noRoom: full, loose, lastBackup, backup, backedUp } = useRoad()
+  const { home, noRoom: full, loose, waiting, lastBackup, backup, backedUp } = useRoad()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const only = home === 'device'
+  // a normal save takes a moment; only say so when it doesn't get through
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    if (!waiting) return setStuck(false)
+    const t = window.setTimeout(() => setStuck(true), 4000)
+    return () => window.clearTimeout(t)
+  }, [waiting > 0])
   const due = only && (!lastBackup || addDays(lastBackup, 30) <= today)
   const go = async () => {
     setBusy(true)
@@ -111,7 +121,7 @@ function Keep({ today, load }: { today: string; load: ReturnType<typeof useLoad>
     try {
       const { file, lost } = await backup()
       save(file)
-      backedUp()
+      if (!lost.length) backedUp()
       setNote(lost.length ? `Saved to a file, but the sound of Tape ${lost.join(' and ')} couldn’t be reached, so it’s not in there. Do it again on the device you recorded it with.` : 'Saved to a file. Put it somewhere safe, like your email or Google Drive.')
     } catch {
       setNote('That didn’t work. Try again.')
@@ -123,7 +133,7 @@ function Keep({ today, load }: { today: string; load: ReturnType<typeof useLoad>
     : only
       ? `Your road is saved in this browser only. If you clear the browser or lose this device, it’s gone.${due && lastBackup ? ' It’s been a month since your last backup.' : ''}`
       : home === 'account'
-        ? `Your road is saved in your account.${loose ? ` ${loose === 1 ? 'One tape is' : `${loose} tapes are`} still only on this device.` : ''}`
+        ? `${stuck ? 'Your newest changes are only on this device for now. They go to your account once you’re back online.' : 'Your road is saved in your account.'}${loose ? ` ${loose === 1 ? 'One tape is' : `${loose} tapes are`} still only on this device.` : ''}`
         : 'Checking your account…'
   return (
     <section id="keep" aria-label="Keeping your road safe" className={due || full ? 'panel p-5' : 'border-t border-line pt-4'}>
@@ -151,11 +161,15 @@ function Keep({ today, load }: { today: string; load: ReturnType<typeof useLoad>
 }
 
 export function MyRoad({ onSaved }: { onSaved: Say }) {
-  const { empty, home, noRoom: full, lastBackup } = useRoad()
+  const { empty, home, noRoom: full, lastBackup, cantReach } = useRoad()
   const route = useHashRoute()
   const today = useToday()
   const [month, setMonth] = useState<string | null>(null)
   const load = useLoad(onSaved)
+  // once it's at the top it stays there, so what it says next is still on screen
+  const urgent = full || (home === 'device' && (!lastBackup || addDays(lastBackup, 30) <= today))
+  const onTop = useRef(false)
+  if (urgent) onTop.current = true
   const view: View = VIEWS.find((v) => v.value === route.id)?.value ?? 'week'
   const show = (v: View) => go({ page: 'road', id: v === 'week' ? undefined : v })
   useEffect(() => {
@@ -166,7 +180,10 @@ export function MyRoad({ onSaved }: { onSaved: Say }) {
 
   if (empty)
     return home === null ? (
-      <Skeleton className="h-80 !rounded-[var(--radius-card)]" />
+      <div role="status" aria-label="Loading">
+        {cantReach && <p className="mb-4 text-[14px] text-text-2">Can’t reach your account. Trying again every half minute.</p>}
+        <Skeleton className="h-80 !rounded-[var(--radius-card)]" />
+      </div>
     ) : (
       <div className="mx-auto max-w-[520px] py-10">
         <Head title="Load your road">Pick the road.json file from your road kit. You only do this once, and it never writes over anything you change later. You can pick a backup here too.</Head>
@@ -176,16 +193,15 @@ export function MyRoad({ onSaved }: { onSaved: Say }) {
         {load.ui}
       </div>
     )
-  const urgent = full || (home === 'device' && (!lastBackup || addDays(lastBackup, 30) <= today))
   const keep = <Keep today={today} load={load} />
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <Segmented id="road" big label="My Road" options={VIEWS} value={view} onChange={show} />
+      <Segmented id="road" big label="My Road" options={VIEWS} value={view} onChange={(v) => (setMonth(null), show(v))} />
       {view === 'week' && <WeekView today={today} month={month} setAsked={setMonth} say={onSaved} />}
-      {view === 'year' && <YearView today={today} open={(k) => (setMonth(k), show('week'))} />}
+      {view === 'year' && <YearView today={today} open={(k) => (setMonth(k), go({ page: 'road', id: 'week', area: 'month' }))} />}
       {view === 'road' && <RoadView today={today} say={onSaved} />}
       {view === 'skills' && <SkillsView say={onSaved} />}
-      <div className={urgent ? 'order-first' : undefined}>{keep}</div>
+      <div className={onTop.current ? 'order-first' : undefined}>{keep}</div>
     </div>
   )
 }

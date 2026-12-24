@@ -64,3 +64,10 @@ test('tapes turn into text and back without losing a byte', () => {
   expect(w.byteLength).toBe(44 + 100_000)
   expect(new Uint8Array(toBytes(toText(w)))).toEqual(new Uint8Array(w))
 })
+test('an older backup can’t take away a line you wrote since', async () => {
+  const a = await rows()
+  const here = map(a)
+  const w = a.find((r) => r.data.title === 'W0')!
+  here.set(w.id, { ...w, at: LATER, data: { ...w.data, title: 'New name', done: { line: 'mine', on: '2026-12-27' } } })
+  expect(restoreRows(here, a, true, LATER)[0].data).toMatchObject({ title: 'W0', done: { line: 'mine' } })
+})

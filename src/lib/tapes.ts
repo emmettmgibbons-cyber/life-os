@@ -88,7 +88,13 @@ export async function finish(blob: Blob, seconds: number): Promise<Recorded> {
 
 /* ── saving, playing, deleting ── */
 export async function saveTape(uid: string, id: string, bytes: ArrayBuffer, mime: string) {
-  await keep({ id, uid, mime, bytes, sent: false })
+  try {
+    await keep({ id, uid, mime, bytes, sent: false })
+  } catch {
+    // no room in this browser: straight to the account, or say it didn't work
+    const { error, status } = await supabase.from(TABLE).upsert({ id, mime, data: toText(bytes) } as never)
+    return check(error, status)
+  }
   // asks the browser not to clear this away when it runs low on room
   void navigator.storage?.persist?.().catch(() => {})
   void sendTapes(uid)
@@ -111,7 +117,12 @@ export async function loadTape(uid: string, id: string): Promise<{ bytes: ArrayB
   }
 }
 export async function dropTape(uid: string, id: string) {
-  await keep({ id, uid, mime: '', bytes: new ArrayBuffer(0), sent: false, gone: true })
+  try {
+    await keep({ id, uid, mime: '', bytes: new ArrayBuffer(0), sent: false, gone: true })
+  } catch {
+    const { error, status } = await supabase.from(TABLE).delete().in('id', [id])
+    return check(error, status)
+  }
   void sendTapes(uid)
 }
 

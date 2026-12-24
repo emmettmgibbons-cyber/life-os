@@ -30,6 +30,8 @@ export class Outbox {
   version = 0
   /** This browser has no room left, so its own copy is out of date. */
   full = false
+  /** The last try to read the account didn't get through. */
+  failed = false
 
   constructor(
     readonly key: string,
@@ -158,8 +160,10 @@ export class Outbox {
       }
       this.rows = next
       this.home = 'account'
+      this.failed = false
       this.keep()
     } catch (e) {
+      this.failed = !(e instanceof Missing)
       if (e instanceof Missing) this.home = 'device'
       this.tell()
     } finally {

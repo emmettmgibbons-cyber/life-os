@@ -100,16 +100,19 @@ export function bringForward(weeks: Week[], id: string, today: string): Week[] {
   }
   const closed = left > 1 ? push(weeks, addDays(there.start, 1), 1 - left) : weeks
   const from = closed.find((w) => w.id === id)!.start
-  return put(put(closed, there.id, { start: from, len: 1 }), id, { start: spot, len: 1 })
+  // the same goes for the one coming forward
+  const tight = x.len > 1 ? push(closed, addDays(from, 1), 1 - x.len, id) : closed
+  return put(put(tight, there.id, { start: from, len: 1 }), id, { start: spot, len: 1 })
 }
 
 /** Changes a week's date by hand. If another week is there, they swap. Says why when it can't. */
-export function moveWeek(weeks: Week[], id: string, day: string, today: string): Week[] | string {
+export function moveWeek(weeks: Week[], id: string, day: string, today: string, end = ''): Week[] | string {
   const x = weeks.find((w) => w.id === id)
   const to = mondayOf(day)
   if (!x || x.start === to) return weeks
   if (x.done) return 'This one is done, so its date stays.'
   if (to < mondayOf(today)) return 'Pick this week or a later one.'
+  if (end && to > end) return 'That’s after the road ends.'
   const there = weeks.find((w) => w.id !== id && w.start <= to && to < after(w))
   if (!there) return put(weeks, id, { start: to, len: 1 })
   if (there.done) return 'You already did a week then. Pick another.'
@@ -145,16 +148,32 @@ export function monthKeys(r: Pick<Road, 'months' | 'parts' | 'weeks'>): string[]
 }
 
 export type Target = { month: Topic; slots: string[] }
-/** The next month with no weeks, and the free Mondays it can fill. Null once the road is over. */
+/**
+ * What to plan next, and the free Mondays it can fill, starting with the first empty week from now on.
+ * A written topic is never skipped: if keeping weeks used up its dates, it moves back with them.
+ * Null once the road is over.
+ */
 export function planTarget(r: Pick<Road, 'months' | 'parts' | 'weeks'>, today: string): Target | null {
   const end = roadEnd(r.parts)
-  const from = [mondayOf(today), ...r.weeks.map(after)].sort().at(-1)!
-  if (!end || from > end) return null
+  const free = (d: string) => !r.weeks.some((w) => w.start <= d && d < after(w))
+  let from = mondayOf(today)
+  while (!free(from)) from = addDays(from, 7)
+  const run: string[] = []
+  for (let d = from; d <= end && free(d); d = addDays(d, 7)) run.push(d)
+  if (!run.length) return null
+  const has = (k: string) => r.weeks.some((w) => w.month === k)
+  const written = (k: string) => r.months.some((m) => m.key === k)
+  const last = monthOf(run.at(-1)!)
   let key = monthOf(from)
-  while (r.weeks.some((w) => w.month === key)) key = nextMonth(key)
-  const slots: string[] = []
-  for (let d = from; monthOf(d) <= key && d <= end; d = addDays(d, 7)) slots.push(d)
-  return slots.length ? { month: monthInfo(r, key), slots } : null
+  // a month that is already planned, or has one lonely week left, hands over to the next one
+  while (key < last && (has(key) || (!written(key) && run.filter((d) => monthOf(d) <= key).length < 2))) key = nextMonth(key)
+  const planned = r.weeks.map((w) => w.month).sort().at(-1) ?? ''
+  // only while you're keeping up. After a long break, the month you're in comes first
+  const recent = r.weeks.some((w) => after(w) <= from && after(w) >= addDays(from, -28))
+  const waiting = recent && r.months.map((m) => m.key).sort().find((k) => k > planned && k < key && !has(k))
+  const month = monthInfo(r, waiting || key)
+  const fits = run.filter((d) => monthOf(d) <= key).length
+  return { month, slots: run.slice(0, Math.max(fits, month.pencil ? 1 : month.pieces.length)) }
 }
 
 /* ── plan next month ── */

@@ -70,7 +70,7 @@ export function readBackup(f: Backup): Backup | string {
 
 /** Same words in, same words out, whatever order a database hands the fields back in. */
 export const same = (a: unknown, b: unknown): boolean => {
-  const flat = (v: unknown): unknown => (Array.isArray(v) ? v.map(flat) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, x]) => [k, flat(x)])) : v)
+  const flat = (v: unknown): unknown => (Array.isArray(v) ? v.map(flat) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined && x !== null).sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, x]) => [k, flat(x)])) : v)
   return JSON.stringify(flat(a)) === JSON.stringify(flat(b))
 }
 export type Compare = { missing: Entry[]; different: Entry[]; same: number }
@@ -100,7 +100,9 @@ export function settle(weeks: Week[]): Week[] {
 /** The rows to save. Nothing here is ever deleted. `useFile` decides the ones that differ. */
 export function restoreRows(here: Map<string, Entry>, file: Entry[], useFile: boolean, now: string): Entry[] {
   const c = compare(here, file)
-  const put = new Map([...c.missing, ...(useFile ? c.different.map((r) => ({ ...r, at: now })) : [])].map((r) => [r.id, r]))
+  // a line you wrote since the backup stays, whichever you pick
+  const newer = (r: Entry) => (here.get(r.id)?.data.done && !r.data.done ? { ...r.data, done: here.get(r.id)!.data.done } : r.data)
+  const put = new Map([...c.missing, ...(useFile ? c.different.map((r) => ({ ...r, at: now, data: newer(r) })) : [])].map((r) => [r.id, r]))
   const all = new Map([...here, ...put])
   const before = roadFrom(all.values()).weeks
   for (const w of settle(before)) {

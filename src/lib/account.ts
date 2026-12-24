@@ -38,16 +38,17 @@ export function useOutbox(key: string, table: string) {
   const version = useSyncExternalStore(box.subscribe, () => box.version)
   useEffect(() => {
     box.pull()
-    const send = () => void (box.waiting && box.flush())
-    const seen = () => document.visibilityState === 'visible' && box.pull()
+    // reading as well as sending, so what you tap next builds on what your other devices saved
+    const seen = () => void (document.visibilityState === 'visible' ? box.pull() : box.waiting && box.flush())
+    const back = () => void box.pull()
     const other = (e: StorageEvent) => e.key === box.key && box.adopt()
-    const t = window.setInterval(send, 30_000)
-    window.addEventListener('online', send)
+    const t = window.setInterval(seen, 30_000)
+    window.addEventListener('online', back)
     window.addEventListener('storage', other)
     document.addEventListener('visibilitychange', seen)
     return () => {
       window.clearInterval(t)
-      window.removeEventListener('online', send)
+      window.removeEventListener('online', back)
       window.removeEventListener('storage', other)
       document.removeEventListener('visibilitychange', seen)
     }

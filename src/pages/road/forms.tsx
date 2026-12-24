@@ -20,7 +20,7 @@ export function WeekForm({ week, say, close }: { week: Week; say: Say; close: ()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const { title, skill, learn, drill, use, practice, got_it } = w
-    const r = editWeek(week.id, { title: title.trim(), skill, learn, drill, use, practice, got_it }, w.start === week.start ? undefined : w.start)
+    const r = editWeek(week.id, { title: title.trim() || week.title, skill, learn, drill, use, practice, got_it }, w.start === week.start ? undefined : w.start)
     if (typeof r === 'string') return setError(r)
     say({ text: 'Saved.', undo: r })
     close()
@@ -61,7 +61,7 @@ export function PartForm({ part, say, close }: { part: RoadPart; say: Say; close
   const [error, setError] = useState('')
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const r = editPart(part.id, { title: p.title.trim(), name: p.name.trim(), note: p.note, start: p.start, end: p.end })
+    const r = editPart(part.id, { title: p.title.trim() || part.title, name: p.name.trim() || part.name, note: p.note, start: p.start, end: p.end })
     if (typeof r === 'string') return setError(r)
     say({ text: 'Saved.', undo: r })
     close()

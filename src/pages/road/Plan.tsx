@@ -97,7 +97,7 @@ export function Plan({ target, today, say, close, saved }: { target: Target; tod
         <h2 className="mb-2 text-[15px]">2. Paste what Claude gives you back</h2>
         <textarea aria-label="What Claude gave you" rows={5} value={back} onChange={(e) => (setBack((pasted = e.target.value)), setError(''))} className={AREA} />
         {error && (
-          <p role="alert" className="mt-2 text-[14px] text-neg">
+          <p role="alert" ref={(e) => e?.scrollIntoView({ block: 'center' })} className="mt-2 text-[14px] text-neg">
             {error}
           </p>
         )}
@@ -108,7 +108,8 @@ export function Plan({ target, today, say, close, saved }: { target: Target; tod
             className="h-11 !px-6 !text-[14px]"
             onClick={() => {
               const r = readPlan(back, road, target)
-              typeof r === 'string' ? setError(r) : setPlan(r)
+              if (typeof r === 'string') return setError(r)
+              setPlan(r)
               window.scrollTo(0, 0)
             }}
           >

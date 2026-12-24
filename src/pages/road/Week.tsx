@@ -60,7 +60,7 @@ function WeekCard({ week, now, today, say, edit, close }: { week: Week; now: boo
   const { road, keep, unkeep, bring, setCalling } = useRoad()
   const part = partFor(road.parts, today)
   // Tape 1 as soon as you like, then one in the last week of each part
-  const tapeDue = now && (!road.tapes.length || (part && part.end <= addDays(mondayOf(today), 6) && !road.tapes.some((t) => t.part === part.key && t.n > 1)))
+  const tapeDue = now && (!road.tapes.length || (part && part.end <= addDays(mondayOf(today), 6) && !road.tapes.some((t) => t.n > 1 && t.on >= mondayOf(part.end))))
   const { setSide } = useBook()
   const cards = cardsFor(week)
   const current = currentWeek(road.weeks, today)
@@ -155,8 +155,8 @@ function NoWeek({ today, plan, open }: { today: string; plan: () => void; open: 
   const { road } = useRoad()
   const next = inOrder(road.weeks).find((w) => !w.done && w.start > today)
   const target = planTarget(road, today)
-  // the last days of a month whose weeks are used up belong to the next one
-  const m = !next && target ? target.month : monthInfo(road, monthOf(today))
+  // the last days of a month whose weeks are used up can belong to the next one
+  const m = target?.slots[0] === mondayOf(today) ? target.month : monthInfo(road, monthOf(today))
   const start = mondayOf(today)
   if (!next && !target)
     return (
@@ -173,9 +173,16 @@ function NoWeek({ today, plan, open }: { today: string; plan: () => void; open: 
       <h1 className="mt-1.5 text-balance text-[32px] leading-[1.1]">{m.title}</h1>
       <p className="mt-3 text-[17px] leading-snug">{next ? 'Nothing is planned for this week.' : 'These weeks aren’t planned yet.'}</p>
       <Pieces pieces={m.pieces} className="mt-4 text-[15px] text-ink/80" />
-      <button type="button" onClick={next ? () => open(next.id) : plan} className={cn(DARK, 'mt-6 w-full')}>
-        {next ? `Next is “${next.title}”` : 'Plan next month'}
-      </button>
+      {target && (
+        <button type="button" onClick={plan} className={cn(DARK, 'mt-6 w-full')}>
+          Plan next month
+        </button>
+      )}
+      {next && (
+        <button type="button" onClick={() => open(next.id)} className={cn(LINK, 'mt-2 block')}>
+          Next is “{next.title}”, {day(next.start)}
+        </button>
+      )}
     </Paper>
   )
 }
@@ -199,7 +206,7 @@ function MonthPanel({ month, setMonth, open, today, pick, plan }: { month: strin
   const left = road.weeks.filter((w) => !w.done && w.start > today).length
   const canPlan = open && target && (target.month.key === month || (!m.weeks.length && month < target.month.key) || left < 3)
   return (
-    <section aria-label="Month" className="panel p-5">
+    <section id="month" aria-label="Month" className="panel scroll-mt-[calc(var(--nav-h)+16px)] p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] text-text-2">{longMonth(month)}</p>
