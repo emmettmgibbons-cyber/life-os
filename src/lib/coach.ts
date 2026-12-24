@@ -25,7 +25,6 @@ export function useCoachOn() {
 }
 
 /** Null when it is slow, off or out of credit. The app's own check is already on screen. */
-export async function askCoach(moment: 'check_answer', brief: string, text: string): Promise<{ said: string } | null>
 export async function askCoach(moment: 'review', brief: string, text: string): Promise<{ review: Review } | null>
 export async function askCoach(moment: string, brief: string, text: string) {
   try {

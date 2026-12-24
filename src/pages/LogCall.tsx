@@ -2,20 +2,23 @@ import { useId, useRef, useState } from 'react'
 import { cn } from '../lib/cn'
 import { kindFor } from '../lib/deck'
 import { useLog } from '../lib/log'
-import type { KindKey } from '../lib/pushback'
+import { same } from '../lib/pushback'
 import { COLD, dayKey, addDays, type ClosingResult, type ColdResult, type Logged, type Studio } from '../lib/sales'
 import { useBook } from '../lib/store'
 import { isListening } from '../lib/voice'
 import { Button, Field, Input, Voice } from '../ui'
-import { KindPick } from './kinds'
 import { AREA, GROW } from './parts'
 
 type Result = ColdResult | ClosingResult
-const PICK = 'min-h-12 rounded-[14px] border px-3 py-2 text-[15px] transition-colors'
+/** "They said yes" is one button. It is booked once there is a day and a time. */
+type Pick = Result | 'other' | 'yes'
+const PICK = 'min-h-16 rounded-[18px] border px-4 py-2 text-[18px] font-medium transition-colors'
 const OTHER: [ColdResult, string][] = [
+  ['front_desk', 'Front desk'],
   ['hung_up', 'Hung up early'],
   ['bad_fit', 'Not a fit'],
   ['bad_number', 'Bad number'],
+  ['never_call', 'Don’t call again'],
 ]
 const SAID: Record<Result, string> = { no_answer: 'No answer', bad_number: 'Bad number', front_desk: 'Front desk', hung_up: 'Hung up early', owner_no: 'Owner said no', bad_fit: 'Not a fit', never_call: 'Won’t call them again', interested: 'Yes, no date', booked: 'Booked', closed: 'Closed', no: 'Clear no', dated: 'Not yet, with a date', undated: 'Not yet' }
 const REACH = { owner: 1, interest: 2, booking: 3, close: 9 }
@@ -47,42 +50,49 @@ export function LogCall({ about, onSaved }: { about?: Studio; onSaved: (text: st
   const list = useId()
   const [name, setName] = useState(about?.name ?? '')
   const [owner, setOwner] = useState(about?.owner ?? '')
-  const [result, setResult] = useState<Result | 'other' | null>(null)
+  const [result, setResult] = useState<Pick | null>(null)
   const [words, setWords] = useState('')
-  const [kind, setKind] = useState<KindKey | null | undefined>()
   const [when, setWhen] = useState('')
   const [used, setUsed] = useState<boolean | null>(null)
   const [signed, setSigned] = useState<boolean | null>(null)
   const [sent, setSent] = useState<boolean | null>(null)
   const [problem, setProblem] = useState('')
+  const [naming, setNaming] = useState(Boolean(about))
+  const time = useRef<HTMLDivElement>(null)
   const last = useRef<{ r: Result | null; at: number }>({ r: null, at: 0 })
 
   const studio = studios.find((s) => s.name.trim().toLowerCase() === name.trim().toLowerCase())
   const guess = words.trim() ? kindFor(lines, words) : undefined
-  const chosen = kind !== undefined ? kind : guess
   const fix = sales.fix
-  const asksFix = Boolean(fix && result && result !== 'other' && (side === 'closing' ? fix.measure === 'close' : (COLD[result as ColdResult]?.depth ?? 0) >= REACH[fix.measure]))
+  const real = (p: Pick | null) => (p === 'yes' ? (when ? 'booked' : 'interested') : p) as Result | 'other' | null
+  const outcome = real(result)
+  const asksFix = Boolean(fix && outcome && outcome !== 'other' && (side === 'closing' ? fix.measure === 'close' : (COLD[outcome as ColdResult]?.depth ?? 0) >= REACH[fix.measure]))
   // a line for getting past the desk is only judged fairly if the misses are asked about too
   const triesOwner = fix?.measure === 'owner'
-  const needsTime = result === 'booked' || result === 'dated'
+  const needsTime = result === 'dated'
 
-  const pick = (r: Result | 'other') => {
+  const detail = result && result !== 'other' ? result : null
+  const wantsWords = detail && !['yes', 'never_call', 'closed'].includes(detail)
+
+  const pick = (r: Pick) => {
     setProblem('')
     // each outcome asks for its own date
     if (result !== r) setWhen('')
     setResult(result === r ? null : r)
   }
   const save = (r: Result) => {
-    if (r === 'never_call' && !name.trim()) return setProblem('Which studio? Type the name above so it never comes up again.')
-    if ((r === 'booked' || r === 'dated') && !when) return setProblem('No date, not booked. Pick the time or log it as “Yes, no date.”'.replace('“Yes, no date.”', r === 'dated' ? '“Not yet, no date.”' : '“Yes, no date.”'))
+    if (r === 'never_call' && !name.trim()) return setProblem('Which studio? Type the name below so it never comes up again.')
+    // a day with no time reads as empty, and would be saved as no date at all
+    if (outcome === r && time.current?.querySelector('input')?.validity.badInput) return setProblem('Pick the day and the time, or clear both.')
+    if (r === 'dated' && !when) return setProblem('Pick the day and time, or tap “Not yet, no date.”')
     if (r === 'closed' && signed === null) return setProblem('Is the agreement signed? It counts once it is.')
     if (studio?.neverCall && r !== 'never_call') return setProblem(`${studio.name} asked not to be called again. Leave this one alone.`)
     // a double tap is one call
     if (last.current.r === r && Date.now() - last.current.at < 700) return
     last.current = { r, at: Date.now() }
-    const detailed = result === r
-    const said = detailed ? words.trim() : ''
-    const next = detailed && when ? (needsTime ? new Date(when).toISOString() : when) : null
+    const detailed = outcome === r
+    const said = detailed && wantsWords ? words.trim() : ''
+    const next = detailed && when ? (needsTime || result === 'yes' ? new Date(when).toISOString() : when) : null
     const asked = detailed && asksFix ? used : null
     const call: Omit<Logged, 'id' | 'at'> = {
       kind: side === 'closing' ? 'closing' : studio && !['new', 'tried'].includes(studio.stage) ? 'follow_up' : 'cold',
@@ -95,15 +105,15 @@ export function LogCall({ about, onSaved }: { about?: Studio; onSaved: (text: st
       ...(r === 'closed' && { signed: signed === true }),
       ...(side === 'closing' && sent !== null && { sampleWasSent: sent }),
     }
-    // a yes is not pushback, unless you say it was
-    const push = ['owner_no', 'no', 'undated', 'dated'].includes(r) || kind !== undefined
-    const undo = saveCall(call, { next, side, line: said && push ? { text: said, kind: chosen } : undefined })
-    const card = said && push && !(kind === undefined && lines.has(said)) ? ' What they said is now a card.' : ''
+    // a yes is not pushback
+    const push = ['owner_no', 'no', 'undated', 'dated'].includes(r)
+    const undo = saveCall(call, { next, side, line: said && push ? { text: said, kind: guess } : undefined })
+    const card = said && push && !lines.has(same(said)) ? ' What they said is now a card.' : ''
     setName('')
     setOwner('')
     setResult(null)
+    setNaming(false)
     setWords('')
-    setKind(undefined)
     setWhen('')
     setUsed(null)
     setSigned(null)
@@ -112,43 +122,23 @@ export function LogCall({ about, onSaved }: { about?: Studio; onSaved: (text: st
     onSaved(`${SAID[r]}${name.trim() ? `, ${name.trim()}` : ''}. Saved.${card}`, undo)
   }
 
-  const big = (r: Result, label: string, now = false) => (
-    <button key={r} type="button" aria-pressed={now ? undefined : result === r} onClick={() => (now ? save(r) : pick(r))} className={cn(PICK, result === r ? 'border-text bg-text text-bg' : 'border-line-2 text-text hover:bg-white/[0.06]')}>
+  const big = (r: Pick, label: string, now = false) => (
+    <button key={r} type="button" aria-pressed={now ? undefined : result === r} onClick={() => (now ? save(r as Result) : pick(r))} className={cn(PICK, result === r ? 'border-text bg-text text-bg' : 'border-line-2 text-text hover:bg-white/[0.06]')}>
       {label}
     </button>
   )
-  const detail = result && result !== 'other' ? result : null
-  const wantsWords = detail && detail !== 'never_call' && detail !== 'closed'
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Studio (you can skip this)">
-          <Input list={list} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className="h-11 !text-[16px]" />
-        </Field>
-        {name.trim() && (
-          <Field label="Owner’s name, if you got it">
-            <Input value={owner || studio?.owner || ''} maxLength={120} onChange={(e) => setOwner(e.target.value)} className="h-11 !text-[16px]" />
-          </Field>
-        )}
-        <datalist id={list}>
-          {studios.filter((s) => !s.neverCall).map((s) => (
-            <option key={s.id} value={s.name} />
-          ))}
-        </datalist>
-      </div>
-      <div role="group" aria-label="What happened?" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="group" aria-label="What happened?" className="grid gap-3">
         {side === 'cold' ? (
           <>
             {big('no_answer', 'No answer', true)}
-            {big('front_desk', 'Front desk', !triesOwner)}
-            {big('owner_no', 'Owner said no')}
-            {big('interested', 'Yes, no date')}
-            {big('booked', 'Yes, booked')}
+            {big('owner_no', 'They said no')}
+            {big('yes', 'They said yes')}
             <button type="button" aria-expanded={result === 'other'} onClick={() => pick('other')} className={cn(PICK, result === 'other' ? 'border-text bg-text text-bg' : 'border-line-2 text-text hover:bg-white/[0.06]')}>
-              Other
+              Something else
             </button>
-            {big('never_call', 'Don’t call again')}
           </>
         ) : (
           <>
@@ -162,33 +152,53 @@ export function LogCall({ about, onSaved }: { about?: Studio; onSaved: (text: st
       {result === 'other' && (
         <div role="group" aria-label="What kind?" className="flex flex-wrap gap-2">
           {OTHER.map(([r, label]) => (
-            <Button key={r} onClick={() => (r === 'hung_up' && triesOwner ? pick(r) : save(r))} className="h-11">
+            <Button key={r} onClick={() => ((r === 'hung_up' || r === 'front_desk') && triesOwner ? pick(r) : r === 'never_call' ? pick(r) : save(r))} className="h-11">
               {label}
             </Button>
           ))}
         </div>
       )}
+      {!result && !naming && (
+        <button type="button" onClick={() => setNaming(true)} className="min-h-11 self-center text-[14px] text-text-2 underline underline-offset-4 hover:text-text">
+          Add the studio’s name first
+        </button>
+      )}
+      {(result || naming) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Which studio? (you can skip this)">
+            <Input list={list} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className="h-11 !text-[16px]" />
+          </Field>
+          {name.trim() && (
+            <Field label="Owner’s name, if you got it">
+              <Input value={owner || studio?.owner || ''} maxLength={120} onChange={(e) => setOwner(e.target.value)} className="h-11 !text-[16px]" />
+            </Field>
+          )}
+          <datalist id={list}>
+            {studios.filter((s) => !s.neverCall).map((s) => (
+              <option key={s.id} value={s.name} />
+            ))}
+          </datalist>
+        </div>
+      )}
+
       {detail && (
         <div className="flex flex-col gap-4 rounded-[16px] bg-white/[0.04] p-4">
           {wantsWords && (
             <>
               <Voice label="what they said" small>
                 <Field label="What did they say? In their words.">
-                  <textarea autoFocus rows={2} value={words} maxLength={300} onChange={(e) => (setWords(e.target.value.replace(/\n/g, ' ')), setKind(undefined))} className={cn(AREA, '!text-[16px]')} style={GROW} />
+                  <textarea autoFocus rows={2} value={words} maxLength={300} onChange={(e) => setWords(e.target.value.replace(/\n/g, ' '))} className={cn(AREA, '!text-[16px]')} style={GROW} />
                 </Field>
               </Voice>
-              {words.trim() && (
-                <div>
-                  <p className="mb-2 text-[13px] text-text-2">{['interested', 'booked'].includes(detail) ? 'Was any of that pushback? Tap the kind and it becomes a card.' : guess === undefined && kind === undefined ? 'It becomes a card. Which kind is it?' : 'It becomes a card. Fix the kind if it’s wrong.'}</p>
-                  <KindPick label="Kind" value={['interested', 'booked'].includes(detail) ? kind : chosen} onPick={setKind} />
-                </div>
-              )}
+              {['owner_no', 'no', 'undated', 'dated'].includes(detail) && words.trim() && <p className="text-[13px] text-text-2">It becomes a card.</p>}
             </>
           )}
-          {needsTime && (
-            <Field label="Day and time">
-              <Input type="datetime-local" min={localNow()} value={when} onChange={(e) => (setWhen(e.target.value), setProblem(''))} className="h-11 !text-[16px]" />
-            </Field>
+          {(needsTime || result === 'yes') && (
+            <div ref={time}>
+              <Field label={needsTime ? 'Day and time' : 'When do you talk next? (leave it empty if you didn’t set a time)'}>
+                <Input type="datetime-local" min={localNow()} value={when} onChange={(e) => (setWhen(e.target.value), setProblem(''))} className="h-11 !text-[16px]" />
+              </Field>
+            </div>
           )}
           {detail === 'owner_no' && (
             <Field label="Did they give you a day to try again? (if not, skip it)">
@@ -201,7 +211,7 @@ export function LogCall({ about, onSaved }: { about?: Studio; onSaved: (text: st
           <Button variant="primary" className="h-12 !text-[15px]" onClick={(e) => {
             const area = e.currentTarget.parentElement?.querySelector('textarea')
             if (area && isListening(area)) return setProblem('Press the microphone to stop first, so nothing gets lost.')
-            save(detail)
+            save(real(detail) as Result)
           }}>
             {detail === 'never_call' ? 'Never call them again' : 'Save call'}
           </Button>

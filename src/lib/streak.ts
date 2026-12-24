@@ -54,6 +54,6 @@ const PROMPTS = [
   'What will you say differently on the next call?',
   'What did you learn about the person, not the sale?',
   'Where did you talk when you should have stopped?',
-  'Which part of a framework no longer sounds like you?',
+  'Which part of a script no longer sounds like you?',
 ]
 export const promptFor = (day: string) => PROMPTS[num(day) % PROMPTS.length]

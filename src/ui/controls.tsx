@@ -69,7 +69,7 @@ export function Segmented<T extends string>({ id, options, value, onChange, labe
       {options.map((o) => {
         const active = o.value === value
         return (
-          <button key={o.value} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} onClick={() => onChange(o.value)} className={cn('relative whitespace-nowrap rounded-full', big ? 'h-11 px-5 text-[14px] max-sm:flex-1 max-sm:px-3' : 'px-3 py-1 text-[12px] max-sm:px-2')}>
+          <button key={o.value} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} onClick={() => onChange(o.value)} className={cn('relative whitespace-nowrap rounded-full', big ? 'h-11 px-5 text-[14px] max-sm:flex-1 max-sm:px-2 max-sm:text-[13px]' : 'px-3 py-1 text-[12px] pointer-coarse:h-11 max-sm:px-2')}>
             {active && <motion.span layoutId={`seg-${id}`} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 rounded-full bg-white/[0.09]" />}
             <span className={cn('relative transition-colors', active ? 'text-text' : 'text-muted hover:text-text-2')}>{o.label}</span>
           </button>

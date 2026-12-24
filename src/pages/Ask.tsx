@@ -9,7 +9,7 @@ import { help, KINDS, same, type KindKey } from '../lib/pushback'
 import { useBook } from '../lib/store'
 import { curl, kindColor, KindPick } from './kinds'
 
-const WHERE: Record<Hit['kind'], string> = { card: 'Card', framework: 'Framework', note: 'Note' }
+const WHERE: Record<Hit['kind'], string> = { card: 'Card', framework: 'Script', note: 'Note' }
 const target = (h: Hit): Route => (h.kind === 'card' ? { page: 'cards', id: h.id } : { page: h.kind, id: h.id })
 
 /** Anything of yours that has these words in it. Quiet, because the question above comes first. */
@@ -44,6 +44,7 @@ export function Ask() {
   const { lines, saveLine } = useLog()
   const [{ text, kind }, set] = useState(last)
   const box = useRef<HTMLInputElement>(null)
+  const [near, setNear] = useState(false)
   last = { text, kind }
 
   useEffect(() => {
@@ -78,6 +79,7 @@ export function Ask() {
         <input
           ref={box}
           value={text}
+          onFocus={() => setNear(true)}
           onChange={(e) => set({ text: e.target.value, kind: undefined })}
           onKeyDown={(e) => e.key === 'Escape' && clear()}
           placeholder="What did they say?"
@@ -92,7 +94,7 @@ export function Ask() {
           </button>
         )}
       </div>
-      <div className={cn('mt-3', show && 'panel p-5')}>
+      {(near || show) && <div className={cn('mt-3', show && 'panel p-5')}>
         {show && (
           <div aria-live="polite" className="mb-5 border-l-4 border-(--k) pl-4" style={kindColor(k)}>
             <p className="text-[14px] text-text-2">{k === undefined ? 'Not sure which kind this is. Ask this, or tap the closest one below.' : k ? KINDS[k].name : 'A new one'}</p>
@@ -103,7 +105,7 @@ export function Ask() {
         )}
         <KindPick label="What kind is it?" value={k} onPick={pick} />
         {typed && <Matches query={said} />}
-      </div>
+      </div>}
     </section>
   )
 }

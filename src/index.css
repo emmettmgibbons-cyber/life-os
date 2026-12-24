@@ -62,12 +62,7 @@
   --k-new: #c9c3b8;
 }
 
-/* on a phone the cold calls / closing switch gets its own row */
-@media (max-width: 639px) {
-  :root {
-    --nav-h: 108px;
-  }
-}
+
 
 @layer base {
   html,

@@ -29,7 +29,7 @@ export function useToday() {
   return d
 }
 
-/** The cream card from Overview, with the edges of the ones under it. */
+/** The cream card from Today, with the edges of the ones under it. */
 export function Paper({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
   return (
     <section aria-label={label} className="min-w-0">

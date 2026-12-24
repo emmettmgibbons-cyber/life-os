@@ -39,7 +39,7 @@ export function Voice({ label, kind = 'text', small, paper, className, bar, chil
       onClick={toggle}
       className={cn(
         'relative flex shrink-0 items-center justify-center gap-2 rounded-full border text-[14px] transition-colors',
-        small ? 'size-10' : 'h-11 px-5',
+        small ? 'size-10 pointer-coarse:size-11' : 'h-11 px-5',
         on ? 'border-text bg-text font-medium text-bg' : 'border-line-2 bg-surface-3 text-text hover:border-white/30',
       )}
     >

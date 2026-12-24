@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { go, hrefFor } from '../hooks/useHashRoute'
+import { go } from '../hooks/useHashRoute'
 import { useStreak } from '../hooks/useStreak'
 import { cn } from '../lib/cn'
 import { today } from '../lib/format'
@@ -25,17 +25,6 @@ function message(s: Streak) {
   return promptFor(today())
 }
 
-/** Always in the top bar. */
-export function StreakChip() {
-  const s = useStreak()
-  return (
-    <a href={hrefFor({ page: 'streak' })} aria-label={`Streak: ${count(s.current, 'day')}${s.doneToday ? ', done for today' : ', not done yet today'}`} className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[14px] transition-colors hover:bg-white/[0.06]">
-      <Flame stage={s.doneToday ? stageOf(s.current) : 0} awake={s.doneToday} size={20} />
-      <span className={cn('num', s.doneToday ? 'text-text' : 'text-muted')}>{s.current}</span>
-    </a>
-  )
-}
-
 function Day({ day, s, label }: { day: string; s: Streak; label: string }) {
   const done = s.days.has(day)
   const frozen = s.frozen.has(day)
@@ -48,27 +37,6 @@ function Day({ day, s, label }: { day: string; s: Streak; label: string }) {
     >
       {frozen ? <Snowflake size={13} /> : label}
     </span>
-  )
-}
-
-/** A quiet row. The flame is a side effect of showing up, not the point. */
-export function StreakBand() {
-  const s = useStreak()
-  const week = Array.from({ length: 7 }, (_, i) => shiftDay(today(), i - 6))
-  return (
-    <section aria-label="Streak" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-1">
-      <a href={hrefFor({ page: 'streak' })} aria-label="Open your streak" className="flex min-h-11 items-center gap-3 text-[14px] text-text-2 hover:text-text">
-        <Flame stage={s.doneToday ? stageOf(s.current) : 0} awake={s.doneToday} size={26} />
-        {s.current ? `${count(s.current, 'day')} in a row${s.doneToday ? '' : '. Today isn’t in yet'}` : 'A card, a call or a note counts as a day'}
-      </a>
-      <div className="flex gap-1.5">
-        {week.map((d) => (
-          <span key={d} className="w-7">
-            <Day day={d} s={s} label={utc(d, { weekday: 'narrow' })} />
-          </span>
-        ))}
-      </div>
-    </section>
   )
 }
 
@@ -119,7 +87,7 @@ export function StreakPage({ add }: { add: (k: Kind) => void }) {
     ['Cards answered', tries.length],
     ['Calls logged', calls.length],
     ['Notes written', distinct('note')],
-    ['Framework parts worked on', distinct('framework')],
+    ['Script parts worked on', distinct('framework')],
   ]
   return (
     <div className="flex flex-col gap-5">

@@ -1,39 +1,14 @@
 import { useState } from 'react'
 import { askCoach, useCoachOn, type Review } from '../lib/coach'
-import type { KindKey } from '../lib/pushback'
 import { useLog } from '../lib/log'
 import { brief, type Measure } from '../lib/sales'
 import { useBook } from '../lib/store'
 import { Button, Voice } from '../ui'
-import { kindName } from './kinds'
 import { AREA, Block, GROW } from './parts'
 
 function useBrief() {
   const { calls, studios, sales } = useLog()
   return () => brief({ now: new Date(), calls, studios, fix: sales.fix, pastFixes: sales.pastFixes, teamTouches: sales.teamTouches, clients: sales.clients, ready: sales.ready })
-}
-
-/** Under a card answer you typed. A tap each time, because each one costs a little. */
-export function CoachCheck({ line, kind, said, className }: { line: string; kind: KindKey | null; said: string; className?: string }) {
-  const on = useCoachOn()
-  const { side } = useBook()
-  const snapshot = useBrief()
-  const [state, setState] = useState<'idle' | 'busy' | 'failed' | { said: string }>('idle')
-  if (!on) return null
-  if (typeof state === 'object') return <p role="status" className="mt-3 border-l-4 border-ink pl-3 text-[16px] leading-snug">{state.said}</p>
-  return (
-    <button
-      type="button"
-      disabled={state !== 'idle'}
-      className={className}
-      onClick={async () => {
-        setState('busy')
-        setState((await askCoach('check_answer', snapshot(), `Which call: ${side}\nThe owner said: ${line}\nKind: ${kind ? kindName(kind) : 'new one'}\nI said: ${said}`)) ?? 'failed')
-      }}
-    >
-      {state === 'busy' ? 'Reading it…' : state === 'failed' ? 'The coach can’t answer right now' : 'Ask the coach'}
-    </button>
-  )
 }
 
 const MEASURE: Record<Measure, string> = { owner: 'Getting to the owner', interest: 'Getting a yes to the free email', booking: 'Setting the next call', close: 'Asking for the yes' }

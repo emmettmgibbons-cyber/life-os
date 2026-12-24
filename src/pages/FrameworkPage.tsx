@@ -108,7 +108,7 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <Back to={{ page: 'frameworks' }}>All frameworks</Back>
+        <Back to={{ page: 'framework', id: f.id }}>Done</Back>
         <h1 className="mt-2">
           <Editable label="name" value={f.name} max={MAX.name} onSave={async (name) => !name || patch('frameworks', f.id, { name })} className="text-[28px] leading-tight tracking-[-0.025em] text-text" />
         </h1>
@@ -116,7 +116,7 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
           <Editable label="description" value={f.description} placeholder="When do you use this?" max={MAX.description} onSave={(description) => patch('frameworks', f.id, { description })} className="text-[15px] leading-relaxed text-text-2" />
         </div>
         <SidePick
-          label="this framework"
+          label="this script"
           value={f.side}
           onChange={async (side) => {
             if ((await patch('frameworks', f.id, { side })) && side) setSide(side)
@@ -138,8 +138,8 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
       )}
 
       {parts.length > 0 && (
-        <section aria-label="The framework">
-          <h2 className="mb-3 text-[18px] text-text">The framework</h2>
+        <section aria-label="The script">
+          <h2 className="mb-3 text-[18px] text-text">The script</h2>
           <ol className={cn('grid gap-3', GRID[parts.length] ?? 'sm:grid-cols-2 lg:grid-cols-4')}>
             {parts.map((p, i) => (
               <li key={p.id} className="panel group flex min-w-0 flex-col p-4">
@@ -240,7 +240,7 @@ export function FrameworkPage({ framework: f }: { framework: Framework }) {
           </>
         ) : (
           <Button size="sm" variant="ghost" className="-ml-2.5 !text-muted hover:!text-neg" onClick={() => setConfirm(true)}>
-            Delete framework
+            Delete script
           </Button>
         )}
       </div>

@@ -9,7 +9,7 @@ export type Call = 'cold' | 'closing'
 type Bank = { name: string; under: string; ask: string | null }
 export type MoveKey = 'agree' | 'ask' | 'return'
 /** One try at one line. `shown` means the card gave the kind away, so it is heard but not spotted. */
-export type Try = { line: string; kind: KindKey | null; guess: KindKey | null; moves: Partial<Record<MoveKey, boolean>>; at: string; call?: Call; shown?: boolean }
+export type Try = { line: string; kind: KindKey | null; guess: KindKey | null; moves: Partial<Record<MoveKey, boolean>>; at: string; call?: Call; shown?: boolean; got?: boolean }
 /** A line from the person's own cards or a real call. */
 export type Extra = { line: string; kind: KindKey | null; call?: Call | null; real?: boolean; unsure?: boolean }
 export type Dealt = { line: string; kind: KindKey | null; curveball?: boolean }
@@ -182,7 +182,7 @@ export function mixUp(attempts: Try[]): { heard: KindKey; thought: KindKey; time
  * curveballs: strange ones that fit no kind, mixed in when given.
  */
 export function nextLine(attempts: Try[], { call = 'cold', extra = [], curveballs = [], only = null, scored = attempts, random = Math.random }: { call?: Call; extra?: Extra[]; curveballs?: string[]; only?: KindKey[] | null; scored?: Try[]; random?: () => number } = {}): Dealt | null {
-  const recent = attempts.slice(-6).map((a) => same(a.line)), heard = new Set(attempts.map((a) => same(a.line)))
+  const recent = attempts.slice(-6).map((a) => same(a.line)), heard = new Map(attempts.map((a) => [same(a.line), a.got]))
   if (curveballs.length && random() < 0.25) {
     const c = curveballs.filter((l) => !recent.includes(same(l)))
     if (c.length) return { line: c[Math.floor(random() * c.length)], kind: null, curveball: true }
@@ -197,6 +197,7 @@ export function nextLine(attempts: Try[], { call = 'cold', extra = [], curveball
       if (recent.includes(same(line))) continue
       let w = key && key !== 'letgo' ? 1 + (p[key].of - p[key].right) : 2
       if (!heard.has(same(line))) w *= real ? 9 : 3 // something an owner really said comes up soon
+      if (heard.get(same(line)) === false) w *= 4 // you said "Again"
       if (key && key === lastKind) w *= 0.3 // same kind in a row gives the answer away
       if (key === 'letgo') w *= 0.8
       pool.push([w, { line, kind: key }])
