@@ -1,101 +1,31 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { useOutbox } from './account'
 import { useAuth } from './auth'
-import type { Side } from './book'
-import { linesBy, type Attempt, type Line, type Sales } from './deck'
-import type { Entry } from './outbox'
-import { same, type KindKey } from './pushback'
-import { withoutCall } from './takeBack'
-import { applyCall, count, type Logged, type Studio } from './sales'
+import { linesBy, type Line, type Sales } from './cards'
 
-const TABLE = 'sales_log'
-export const logKey = (uid: string) => `life-os:log:v1:${uid}`
+export type Result = 'no_answer' | 'owner_no' | 'interested'
 
-const NO_SALES: Sales = { price: '', ready: false, clients: 0, teamTouches: null, fix: null, pastFixes: [] }
-
+/** Calls and what is known about each line. Saved on this device first and in the account after, so a call is never lost to a bad connection. */
 function useStore(uid: string) {
-  const { box, version } = useOutbox(logKey(uid), TABLE)
+  const { box, version } = useOutbox(`life-os:log:v1:${uid}`, 'sales_log')
 
   const data = useMemo(() => {
-    const of = <T,>(type: Entry['type']) => [...box.rows.values()].filter((r) => r.type === type).sort((a, b) => a.at.localeCompare(b.at)).map((r) => ({ ...r.data, id: r.id, at: r.at }) as T)
-    const calls = of<Logged>('call')
-    const sales = { ...NO_SALES, ...Object.assign({}, ...of<Partial<Sales>>('sales')) } as Sales
-    return {
-      tries: of<Attempt>('try'),
-      lines: linesBy(of<Line>('line')),
-      calls,
-      studios: of<Studio>('studio'),
-      // a client is a signed one, so the app stops saying you have none
-      sales: { ...sales, clients: Math.max(sales.clients, count(calls).closed) },
-    }
+    const of = <T,>(type: string) => [...box.rows.values()].filter((r) => r.type === type).sort((a, b) => a.at.localeCompare(b.at)).map((r) => ({ ...r.data, at: r.at }) as T)
+    const set = Object.assign({ price: '', clients: 0 }, ...of<Partial<Sales>>('sales')) as Sales
+    const signed = of<{ kind: string; result: string; signed?: boolean; sampleWasSent?: boolean }>('call').filter((c) => c.kind === 'closing' && c.result === 'closed' && c.signed && c.sampleWasSent !== false).length
+    return { lines: linesBy(of<Line>('line')), sales: { price: set.price, clients: Math.max(set.clients, signed) } }
   }, [box, version])
 
-  const actions = useMemo(() => {
-    const entry = (type: Entry['type'], { id, at, ...rest }: { id: string; at: string }): Entry => ({ id, type, at, data: rest })
-    const now = () => new Date().toISOString()
-    return {
-      addTry: (t: Omit<Attempt, 'id' | 'at'>) => void box.put(entry('try', { ...t, id: crypto.randomUUID(), at: now() } as Attempt)),
-      /** Adds to what is known about this line. Everything not mentioned stays. */
-      saveLine(line: string, change: Partial<Omit<Line, 'id' | 'at' | 'line'>>, call: Side | null = null) {
-        const old = linesBy([...box.rows.values()].filter((r) => r.type === 'line').map((r) => ({ ...r.data, id: r.id, at: r.at }) as Line)).get(same(line))
-        box.put(entry('line', { ...(old ?? { id: crypto.randomUUID(), line: line.trim(), call, source: 'card' }), ...change, at: now() } as Line))
-      },
-      saveStudio: (s: Studio) => void box.put(entry('studio', { ...s, at: now() })),
-      /**
-       * Saves a call and everything it changes, together: the studio it was with
-       * and the line they said. Gives back a way to undo exactly that.
-       */
-      saveCall(call: Omit<Logged, 'id' | 'at'>, { next = null, line, side }: { next?: string | null; line?: { text: string; kind: KindKey | null | undefined }; side: Side }) {
-        const at = now()
-        const id = crypto.randomUUID()
-        const rows: Entry[] = []
-        const name = call.studio?.trim()
-        const studios = [...box.rows.values()].filter((r) => r.type === 'studio')
-        const old = studios.find((r) => (call.studioId ? r.id === call.studioId : name && String(r.data.name).trim().toLowerCase() === name.toLowerCase()))
-        const full: Logged = { ...call, id, at, ...(next && { next }) }
-        if (name || old) {
-          const before = (old ? { ...old.data, id: old.id } : { id: crypto.randomUUID(), name, stage: 'new' }) as Studio
-          if (call.owner) before.owner = call.owner
-          full.studioId = before.id
-          full.studio = before.name
-          full.before = old ? { ...old.data } : null
-          rows.push(entry('studio', { ...applyCall(before, full, next), at }))
-        }
-        rows.unshift(entry('call', full))
-        if (line?.text.trim()) {
-          const was = linesBy([...box.rows.values()].filter((r) => r.type === 'line').map((r) => ({ ...r.data, id: r.id, at: r.at }) as Line)).get(same(line.text))
-          rows.push(entry('line', { ...(was ?? { id: crypto.randomUUID(), line: line.text.trim(), call: side }), source: 'call', plain: false, ...(line.kind !== undefined && { kind: line.kind }), at } as Line))
-        }
-        const before = rows.map((r) => [r.id, box.rows.get(r.id)] as const)
-        box.put(...rows)
-        return () => {
-          const back = before.flatMap(([, r]) => (r ? [r] : []))
-          const gone = before.flatMap(([i, r]) => (r ? [] : [i]))
-          if (back.length) box.put(...back)
-          if (gone.length) box.del(...gone)
-        }
-      },
-      /** Takes a call back, and what it did to the studio. A studio you changed by hand since is left alone. */
-      dropCall(id: string) {
-        const back = withoutCall(id, [...box.rows.values()])
-        if (back?.put.length) box.put(...back.put)
-        if (back?.del.length) box.del(...back.del)
-        box.del(id)
-      },
-      forgetLine: (id: string) => void box.del(id),
-      // only what changed, as its own row: the newest wins, setting by setting, so an old device can't undo the rest
-      saveSales(change: Partial<Sales>) {
-        box.put(entry('sales', { ...change, id: crypto.randomUUID(), at: now() }))
-      },
-    }
-  }, [box, uid])
-
-  return { ...data, ...actions, waiting: box.waiting, home: box.home, everything: () => [...box.rows.values()] }
+  /** Saves a call. Gives back a way to undo it. */
+  const saveCall = (result: Result) => {
+    const id = crypto.randomUUID()
+    box.put({ id, type: 'call', at: new Date().toISOString(), data: { kind: 'cold', result } })
+    return () => box.del(id)
+  }
+  return { ...data, saveCall, onlyHere: box.home === 'device' }
 }
 
-export type Log = ReturnType<typeof useStore>
-const Ctx = createContext<Log | null>(null)
-
+const Ctx = createContext<ReturnType<typeof useStore> | null>(null)
 export function LogProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={useStore(useAuth().session!.user.id)}>{children}</Ctx.Provider>
 }
